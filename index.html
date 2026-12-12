@@ -76,13 +76,26 @@ h1{font-size:min(13vw,17vh)}
 #actions{margin-top:2vh}
 @media(max-aspect-ratio:4/5){h1{font-size:15vw}#courses button{padding:9px 11px}#district{width:34vw;font-size:11px}}
 @media(max-height:500px){h1{font-size:14vh}#courses button{padding:6px 9px;font-size:11px}#courses{margin-bottom:1vh}#actions{margin-top:1vh}#district{display:none}}
+#cars{display:flex;gap:6px;transform:skew(-7deg);margin:1.6vh 0 .8vh}
+#cars button{border-radius:3px;border:1px solid #b5cef678;flex:1;padding:10px 4px;font-size:clamp(12px,1vw,16px)}
+#cars i{display:inline-block;width:21px;height:13px;margin-right:8px;vertical-align:middle;background:linear-gradient(white 55%,#141927 55%);border:1px solid #bac3d3}
+#cars #gt i{background:#ed351c}
+#cars [aria-pressed=true]{border-color:var(--lime);color:var(--lime);background:#20303e}
+#tune,#summary{font-size:clamp(11px,1vw,15px);color:#e6edff}
+#cue.ready{color:#14223b;background:var(--lime);text-shadow:none}
+h1{font-size:min(12vw,14vh);margin:2.2vh 0 3vh}
+#actions button{padding:13px 18px}
+@media(max-aspect-ratio:4/5){h1{font-size:14vw;margin:1.5vh 0}main{top:11%}#cars{margin:1vh 0}#cars button{padding:7px 2px}#actions button{font-size:12px;padding:11px}#courses button{padding:7px 9px}}
+@media(max-height:540px) and (min-aspect-ratio:4/5){h1 br{display:none}h1{font-size:12vh;margin:1.8vh 0 2.5vh}#cars{margin:1vh 0}#cars button,#courses button{padding:5px 7px;font-size:11px}#actions button{padding:7px 15px;font-size:12px}#summary,#tune{font-size:10px}#summary{line-height:1.25}main{top:52%}}
+@media(max-height:350px){#eyebrow{display:none}#tune{display:none}}
 </style></head><body>
 <canvas id="view" aria-label="3Dレース"></canvas><div id="veil"></div>
 <header><b id="brand"><em>///</em> KIRI MOTOR CLUB</b><button id="auto" hidden>自動加速 ON</button><button id="audioBtn">♪ OFF</button><button id="cam">視点切替</button><button id="pause" hidden>Ⅱ 停止</button></header>
 <main id="menu"><div id="eyebrow">BAY CITY　/　GRAND PRIX</div><h1 id="heading">KIRI<br> <em>RUN</em></h1>
 <nav id="courses" aria-label="コース選択"><button id="tokyo"><i>C1</i>首都環状・夜</button><button id="bay"><i>BAY</i>霧峰湾岸・昼</button></nav><div id="summary">霧峰ベイサーキット</div>
-<div id="actions"><button id="start">レース開始　▶</button><button id="again" hidden>やり直す</button></div></main>
-<footer id="foot"><span id="help">↑ 加速　↓ 減速　← → ステア　SPACE ドリフト　SHIFT ニトロ × 2　C 視点</span><em id="best"></em></footer>
+<nav id="cars" aria-label="車種選択"><button id="ae86"><i></i>ハチロク</button><button id="gt"><i></i>GT-01</button></nav><div id="tune"></div>
+<div id="actions"><button id="start">レース開始　▶</button><button id="again" hidden>やり直す</button><button id="garage" hidden>車種選択</button></div></main>
+<footer id="foot"><span id="help">↑ 加速　↓ 減速　← → ステア　SPACE ドリフト → READY で離す　SHIFT ニトロ × 2　C 視点</span><em id="best"></em></footer>
 <div id="hud" hidden>
 <div id="rank"><small>POSITION</small><strong id="pos">6</strong>/ 6</div>
 <div id="laps"><small>LAP</small><strong id="lap">1</strong>/ 2</div>
@@ -3963,14 +3976,14 @@ for(const id of ['tokyo','bay']){
  $(id).setAttribute('aria-pressed',String(selected))
  $(id).onclick=()=>{
  if(selected)return
- const url=new URL(location.href);url.searchParams.set('course',id);location.assign(url.href)
+ const url=new URL(location.href);url.searchParams.set('course',id);url.searchParams.set('car',model);location.assign(url.href)
  }
 }
 $('eyebrow').textContent=night?'TOKYO　/　NIGHT LOOP':'BAY CITY　/　GRAND PRIX'
 let autoGas=touch
 if(touch){
  document.body.classList.add('touch');$('auto').hidden=false
- $('help').textContent='左右で操舵　カーブで DRIFT　直線で N₂O'
+ $('help').textContent='カーブで DRIFT → READY で離して加速　N₂O は2回'
  $('auto').onclick=()=>{autoGas=!autoGas;$('auto').textContent='自動加速 '+(autoGas?'ON':'OFF')}
 }
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.12,2600)
@@ -4369,7 +4382,7 @@ function finishCar(car,hero,jets){
 const pool=new T.PointLight(night?0xffd495:0xffeed0,0,10,1.6);scene.add(pool)
 function lighting(a,menu,now){
  const car=player.car
- streaks.visible=boost;streaks.position.z=(now*.048)%9
+ streaks.visible=boost||(push>0&&heldThrottle());streaks.position.z=(now*.048)%9
  headlights.value.copy(car.position);direction.value.set(0,0,-1).applyQuaternion(car.quaternion);thrust.value=boost?1:0
  const phase=menu?now*.001:(s/(unit*12))*2*PI
  pool.position.copy(car.position).add(V(3*sin(phase),4,2.5))
@@ -4393,7 +4406,97 @@ for(let i=0;i<75;i++){
 const streakGeo=new T.BufferGeometry()
 streakGeo.setAttribute('position',new T.Float32BufferAttribute(lines,3))
 streaks.add(new T.LineSegments(streakGeo,new T.LineBasicMaterial({color:0x9ceeff,transparent:true,opacity:.34,blending:T.AdditiveBlending,depthWrite:false})))
-const player=vehicle(0xff3215,true),bots=[0x1674ff,0xffce17,0xffffff,0x9832ed,0x25e6c2].map(color=>vehicle(color,false))
+// An original late-eighties style three-door FR hatch with pop-up lights.
+function hatch(){
+ const car=new T.Group(),wheels=[],jets=[],tail=flat(0xff1d23)
+ scene.add(car)
+ const ivory=new T.MeshPhongMaterial({color:0xfffef3,emissive:0xbac9e1,emissiveIntensity:night?.35:.04,envMap:cityReflection,reflectivity:.15,combine:T.MixOperation,shininess:64,side:T.DoubleSide})
+ const black=lam(0x12141d),trim=lam(0x30323c),amber=flat(0xff9123),rim=lam(0x818290)
+ const part=(...p)=>box(car,...p)
+ const rail=(m,p,q,w,h=w)=>{
+ const obj=part(m,0,0,0,w,h,p.distanceTo(q))
+ obj.position.copy(p).lerp(q,.5);obj.quaternion.setFromUnitVectors(V(0,0,1),q.clone().sub(p).normalize())
+ }
+ // Sloped bonnet, low rocker and squared rear quarters.
+ shell(car,[[-2.14,.81,.25,.621,.042],[-1.87,.889,.21,.69,.045],[-.91,.91,.2,.788,.058],[.66,.914,.19,.828,.05],[1.86,.898,.245,.885,.04],[2.09,.855,.29,.856,.035]],ivory)
+ part(black,0,.302,.018,1.829,.186,4.16)
+ part(black,0,.406,2.103,1.80,.196,.146)
+ part(trim,0,.51,2.135,1.798,.046,.104)
+ part(black,0,.357,-2.146,1.8,.203,.159)
+ part(black,0,.55,-2.147,1.59,.103,.039)
+ part(black,0,.698,2.103,1.736,.26,.048)
+ part(ivory,0,.856,2.092,1.753,.061,.084)
+ part(black,0,.91,2.085,1.762,.058,.143)
+ // Glass surfaces use separate flat panels for clean reflected light.
+ function panel(points,mat){
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(points.flat(),3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();mesh(car,g,mat)
+ }
+ panel([[-.864,.79,-.92],[-.676,1.36,-.231],[.676,1.36,-.231],[.864,.79,-.92]],glass)
+ panel([[-.667,1.354,.706],[-.835,.915,1.944],[.835,.915,1.944],[.667,1.354,.706]],glass)
+ part(ivory,0,1.373,.236,1.399,.062,.996)
+ for(let u of [-1,1]){
+ const A=V(u*.865,.79,-.92),B=V(u*.676,1.36,-.231),C=V(u*.667,1.354,.706),D=V(u*.835,.915,1.944)
+ panel([A.toArray(),B.toArray(),C.toArray(),D.toArray()],glass)
+ rail(ivory,A,B,.071);rail(ivory,B,C,.062);rail(ivory,C,D,.112,.082)
+ rail(black,V(u*.687,1.353,.45),V(u*.873,.82,.48),.081)
+ rail(black,V(u*.688,1.338,.698),V(u*.871,.836,.865),.065)
+ rail(black,V(u*.89,.776,-.942),V(u*.881,.863,1.957),.036,.042)
+ part(black,u*.91,.477,.015,.024,.05,4.06)
+ part(trim,u*.915,.702,.31,.02,.035,.16)
+ part(black,u*.998,.868,-.665,.201,.099,.147)
+ part(black,u*.907,.803,-.64,.072,.1,.066)
+ part(black,u*.606,.763,-1.883,.38,.24,.23)
+ part(light,u*.606,.768,-2.005,.299,.154,.02)
+ part(ivory,u*.606,.899,-1.883,.389,.036,.252)
+ part(amber,u*.705,.39,-2.23,.215,.056,.012)
+ // Rectangular rear lenses and inset reverse lamps.
+ part(tail,u*.539,.681,2.135,.444,.137,.034)
+ part(amber,u*.786,.681,2.135,.095,.137,.033)
+ part(light,u*.368,.648,2.154,.076,.055,.009)
+ part(black,u*.573,.695,2.156,.523,.013,.01)
+ part(black,u*.551,.687,2.157,.014,.157,.009)
+ const halo=new T.Sprite(new T.SpriteMaterial({map:haloTex,color:0xff261a,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:night?.83:.48}))
+ halo.position.set(u*.58,.689,2.192);halo.scale.set(1.22,.62,1);car.add(halo)
+ for(let z of [-1.277,1.241]){
+ let wheel=new T.Group();car.add(wheel);wheel.position.set(u*.878,.341,z);wheels.push(wheel)
+ const disk=(rad,width,off,mat)=>{mesh(wheel,new T.CylinderGeometry(rad,rad,width,32),mat,u*off,0,0).rotation.z=PI/2}
+ disk(.341,.214,0,rubber);disk(.246,.031,.103,chrome);disk(.221,.029,.112,black);disk(.064,.052,.124,rim)
+ for(let j=0;j<4;j++)box(wheel,trim,u*.132,0,0,.029,.052,.434).rotation.x=j*PI/4
+ }
+ }
+ rail(black,V(-.58,.99,1.79),V(.281,1.084,1.55),.021)
+ part(sign('T R U E N O','#eee','#11131c'),0,.777,2.14,.457,.074,.023)
+ part(sign('A E  8 6','#142439','#fffef0'),0,.617,2.147,.421,.131,.03)
+ mesh(car,new T.TorusGeometry(.074,.014,8,24),chrome,-.597,.247,2.211)
+ mesh(car,new T.CylinderGeometry(.071,.071,.315,20),rubber,-.597,.247,2.052).rotation.x=PI/2
+ const jet=mesh(car,new T.PlaneGeometry(.66,1.91),flameMat,-.597,.25,3.145)
+ jet.rotation.x=-PI/2;jet.visible=false;jets.push(jet)
+ const fire=new T.Sprite(new T.SpriteMaterial({map:haloTex,color:0x34dfff,transparent:true,blending:T.AdditiveBlending,depthWrite:false}))
+ fire.position.set(-.597,.26,2.72);fire.scale.set(1.6,1,1);car.add(fire);fire.visible=false;jets.push(fire)
+ mesh(car,new T.PlaneGeometry(3.56,6.53),new T.MeshBasicMaterial({map:blob,transparent:true,depthWrite:false}),0,.058,0).rotation.x=-PI/2
+ return {car,wheels,tail,jets}
+}
+const garage={ae86:hatch(),gt:vehicle(0xff3215,true)}
+let model=new URLSearchParams(location.search).get('car')
+if(!Object.hasOwn(garage,model)){try{model=localStorage.kiriCar}catch{}}
+if(!Object.hasOwn(garage,model))model='ae86'
+let player=garage[model],classic=model==='ae86'
+function choose(id){
+ model=id;player=garage[id];classic=id==='ae86'
+ for(let k of Object.keys(garage)){
+  garage[k].car.visible=k===id
+  $(k).setAttribute('aria-pressed',String(k===id))
+ }
+ $('tune').textContent=classic?'AE86　／　軽快な旋回・低速ドリフト':'GT-01　／　高速安定・直線重視'
+}
+choose(model)
+for(let k of Object.keys(garage))$(k).onclick=()=>{
+ choose(k)
+ try{localStorage.kiriCar=k;const u=new URL(location.href);u.searchParams.set('car',k);history.replaceState(null,'',u)}catch{}
+}
+
+const bots=[0x1674ff,0xffce17,0xffffff,0x9832ed,0x25e6c2].map(color=>vehicle(color,false))
 function place(obj,s,x,slip=0,roll=0){
  let a=frame(s);obj.car.position.copy(a.p).addScaledVector(a.r,x);obj.car.rotation.set(Math.asin(a.f.y),a.yaw-slip,roll,'YXZ')
 }
@@ -4434,10 +4537,43 @@ $('audioBtn').onclick=()=>{
 function sound(){
  if(!audio)return
  let on=enabled&&mode==='race',now=audio.currentTime
- engine.frequency.setTargetAtTime(42+v*1.2+min(15,v%16)*5,now,.035)
- vol.gain.setTargetAtTime(on?.05:0,now,.04);noiseGain.gain.setTargetAtTime(on?(drift?.13:boost?.08:.013*v/60):0,now,.04)
+ engine.frequency.setTargetAtTime((classic?56:42)+v*1.2+min(15,v%16)*5+slideAngle*47+(push>0&&heldThrottle()?22:0),now,.035)
+ vol.gain.setTargetAtTime(on?.05:0,now,.04);noiseGain.gain.setTargetAtTime(on?(drift?min(.19,slideAngle*.33):boost?.08:.013*v/60):0,now,.04)
 }
+// Store successive rear contact patches in a small ring buffer.
+const trackBuffer=new Float32Array(2*6*3*144),trailGeo=new T.BufferGeometry()
+trailGeo.setAttribute('position',new T.BufferAttribute(trackBuffer,3).setUsage(T.DynamicDrawUsage))
+const tracks=mesh(scene,trailGeo,new T.MeshBasicMaterial({color:0x060811,transparent:true,opacity:.42,depthWrite:false,side:T.DoubleSide}))
+tracks.frustumCulled=false
+let patches=null,trackHead=0,trackS=0
+function clearTyres(){
+ patches=null;trackBuffer.fill(0);trailGeo.attributes.position.needsUpdate=true
+}
+function tyreMarks(){
+ if(!drift||slideAngle<.175){patches=null;return}
+ if(patches&&s-trackS<.55)return
+ let now=[]
+ for(let side of [-1,1]){
+  for(let edge of [-.092,.092]){
+   const offset=side*(classic?.878:1.008)+edge,z=classic?1.24:1.37
+   let a=frame(s-offset*sin(slip)-z*cos(slip))
+   now.push(a.p.addScaledVector(a.r,x+offset*cos(slip)-z*sin(slip)).add(V(0,.049,0)))
+  }
+ }
+ if(patches&&s-trackS<10){
+  for(let i of [0,2])for(let p of [patches[i],patches[i+1],now[i],now[i],patches[i+1],now[i+1]]){
+   p.toArray(trackBuffer,trackHead);trackHead=(trackHead+3)%trackBuffer.length
+  }
+  trailGeo.attributes.position.needsUpdate=true
+ }
+ patches=now;trackS=s
+}
+
+let yawRate,grip,slideAngle,arc,release,reserve,push,launchSpeed,bodyRoll,pitch,lockSlide
 function reset(){
+ clearTyres()
+ yawRate=slideAngle=arc=release=reserve=push=launchSpeed=bodyRoll=pitch=0;grip=1;lockSlide=false
+
  s=x=v=lateral=steer=slip=drift=elapsed=contact=driftTime=0
  rank=6;nitro=100;boost=false;boostLeft=0
  bots.forEach((b,i)=>{b.s=9+i*9;b.x=(i%2?1:-1)*3;b.v=0;b.car.visible=true;place(b,b.s,b.x)})
@@ -4453,10 +4589,10 @@ const puff=texture(64,64,c=>{
 particles.forEach(o=>o.material.map=puff)
 let smokeIndex=0
 function smoke(dt){
- if(drift){
+ if(drift&&slideAngle>.135){
  for(let side of [-1,1]){
- let o=particles[smokeIndex++%particles.length];o.visible=true;o.life=.45
- o.position.copy(V(side,.24,1.57).applyQuaternion(player.car.quaternion).add(player.car.position))
+ let o=particles[smokeIndex++%particles.length];o.visible=true;o.life=.24+min(.31,slideAngle*.52)
+ o.position.copy(V(side*(classic?.88:1),.24,classic?1.3:1.57).applyQuaternion(player.car.quaternion).add(player.car.position))
  }}
  for(let o of particles)if(o.visible){o.life-=dt;o.position.y+=dt*1.65;o.material.opacity=max(0,o.life*.84);o.scale.setScalar(3.7-o.life*6);if(o.life<0)o.visible=false}
 }
@@ -4468,6 +4604,8 @@ function state(next){
  $('foot').hidden=$('menu').hidden=$('brand').hidden=racing
  $('again').hidden=mode!=='pause';$('cam').hidden=!racing
  if(racing)document.activeElement?.blur();if(!racing){document.body.classList.remove('boost');held={};for(let b of $('pad').children)b.classList.remove('pressed')}
+ $('garage').hidden=mode!=='pause'&&mode!=='done'
+ $('cars').hidden=$('courses').hidden=$('tune').hidden=mode!=='menu'
  if(mode==='pause'){
  $('eyebrow').textContent='KIRI RUN　/　PAUSED';$('heading').textContent='PAUSE'
  $('summary').textContent=rank+'位　/　'+fmt(max(0,elapsed));$('start').textContent='再開　▶'
@@ -4490,6 +4628,7 @@ function pauseGame(){
  if(mode==='pause')start()
  else if(mode==='race'||mode==='count'){before=mode;state('pause')}
 }
+$('garage').onclick=()=>location.reload()
 $('start').onclick=start;$('again').onclick=()=>{reset();elapsed=-3;particles.forEach(p=>p.visible=false);state('count')}
 $('pause').onclick=pauseGame;$('cam').onclick=()=>{viewMode=(viewMode+1)%3}
 $('cam').hidden=true
@@ -4525,30 +4664,75 @@ function simulate(dt){
  let throttle=autoGas||held.ArrowUp,brake=held.ArrowDown
  contact=max(0,contact-dt)
  steer=mix(steer,turn,1-exp(-dt*(turn?7:11)))
- // Lateral inertia is independent of chassis yaw. Countersteering arrests the slide.
- if(!drift&&v>17&&turn&&held.Space&&!contact)drift=turn
- if(drift&&(!held.Space||v<12||turn===-drift||contact))drift=0
- let driftPower=drift?clamp(abs(a.bend)*100,.14,1):0
- if(drift){nitro=min(100,nitro+dt*32*driftPower);driftTime+=dt}
+ // Road-relative motion. Yaw and travel heading differ as the rear loses grip.
+ const startSpeed=classic?12:17
+ const counter=drift&&turn===-drift
+ if(!held.Space)lockSlide=false
+ if(counter)lockSlide=true
+ if(!drift&&!lockSlide&&v>startSpeed&&turn&&held.Space&&!contact){
+  drift=turn;arc=0;release=0;push=0
+ }
+ if(drift&&(!held.Space||v<10||counter||contact)){
+  if(!contact&&!brake&&arc>.27&&v>12){
+   reserve=clamp(arc/1.18,.32,1)
+   release=.76
+  }
+  drift=0;arc=0
+ }
+ const speedFactor=clamp(v/49,.27,1.24)
+ const transfer=brake?1:throttle?0:.48
+ const curveLoad=clamp(abs(a.bend)*v*v/27,0,1.25)
+ const slideLoad=drift?clamp(.38+curveLoad*.26+.21*speedFactor+.17*transfer+(classic?.07:0),0,1):0
+ grip=mix(grip,1-slideLoad*.72,1-exp(-dt*(drift?6.6:counter?10:6)))
+ const outward=clamp(a.bend*v*v*.275,-13,13)
+ const inward=drift&&drift*a.bend>.003
+ const travel=atan2(lateral,max(10,v))
+ const yawDemand=drift?drift*(.12+.43*slideLoad+.087*steer*drift):steer*.068*min(1,v/20)
+ const yawError=yawDemand+.5*travel-slip
+ const damping=classic?11.8:13.4
+ yawRate+=dt*(yawError*(drift?65:94)-yawRate*damping)
+ slip=clamp(slip+dt*yawRate,-.81,.81)
+ slideAngle=abs(slip-travel)
+ const load=clamp((slideAngle-.085)/.35,0,1)
+ if(drift){
+  const quality=inward?clamp(1-abs(slideAngle-.415)*1.63,0,1)*load:0
+  if(inward)arc+=quality*dt
+  else arc=max(0,arc-dt*.55)
+  nitro=min(100,nitro+dt*34*quality)
+  if(slideAngle>.115)driftTime+=dt
+ }
+ if(contact||brake){release=0;push=0;arc=0}
+ if(release>0){
+  release=max(0,release-dt)
+  if(!drift&&grip>.73&&slideAngle<.18&&throttle&&abs(x)<6.94){
+   push=.58+.68*reserve;release=0;launchSpeed=v
+  }
+ }
  boost=boostLeft>0&&!brake&&!drift
  if(boost)boostLeft=max(0,boostLeft-dt)
- const acceleration=brake?-26:boost?23:(throttle?15.2-.245*v:-4.6)-(drift?3.2:0)
- v=clamp(v+dt*acceleration,0,boost?80:max(62,v-16*dt))
- const outward=clamp(a.bend*v*v*.275,-13,13)
- let target=steer*(drift?13.9:10.9)*min(1,v/21)-outward
+ const kick=push>0&&throttle&&!boost
+ if(push>0)push=max(0,push-dt)
+ const drive=classic?16.4-.276*v:15.2-.245*v
+ const drag=load*(1.55+4.1*slideAngle*slideAngle)*speedFactor
+ const acceleration=brake?-26:boost?23:kick?max(10,drive+8):(throttle?drive:-4.6)-drag
+ const top=classic?59.4:62
+ v=clamp(v+dt*acceleration,0,boost?80:kick?max(top+12,v):max(top,v-9*dt))
+ // Assisted front grip guides the line. Rear grip returns progressively on lift-off.
+ let target=steer*(classic?11.65:10.9)*min(1,v/21)-outward
  if(!turn&&!drift)target-=x*.49*min(1,v/22)
- if(drift&&drift*a.bend>.004){
- // Hold a controlled arc while steering into a bend, then let the rear settle.
- target=mix(target,drift*1.55-x*.85,.75)
- }
- lateral=mix(lateral,target,1-exp(-dt*(drift?3.9:8.4)))
- slip=mix(slip,drift?(.43*drift+.14*steer):steer*.095,1-exp(-dt*6))
+ if(inward){
+  const rotation=slip*8.6+steer*2.25-outward*.39-x*.87
+  target=mix(target,rotation,clamp((1-grip)*1.45,.38,.9))
+ }else if(drift)target+=slip*2.1
+ lateral+=clamp((target-lateral)*(2.25+6.15*grip),-47,47)*dt
+ bodyRoll=mix(bodyRoll,clamp(.004*(outward+steer*4),-.071,.071),1-exp(-dt*6))
+ pitch=mix(pitch,clamp(acceleration*.00165,-.043,.025),1-exp(-dt*7))
  x+=lateral*dt
  if(abs(x)>7.14){
  x=Math.sign(x)*7.1;lateral=-Math.sign(x)*2.4
  if(!contact){v*=.76;contact=.5;drift=0}
  }
- s+=dt*v*(1-.08*abs(slip))
+ s+=dt*Math.sqrt(max(0,v*v-min(lateral*lateral,v*v*.25)))
  rank=1
  bots.forEach((b,i)=>{
  let bend=abs(frame(b.s+24).bend),goal=51+i*3.5-min(16,bend*780)
@@ -4562,9 +4746,13 @@ function simulate(dt){
  }
  if(b.s>s)rank++
  })
+ if(contact){push=release=arc=0}
  if(s>=lengthM*2)state('done')
 }
+function heldThrottle(){return autoGas||held.ArrowUp}
 function display(){
+ $('cue').classList.toggle('ready',push>0||arc>.27)
+
  $('pos').textContent=rank;$('lap').textContent=s<lengthM?1:2;$('time').textContent=fmt(max(0,elapsed))
  $('speed').textContent=Math.round(v*3.6);$('first').style.width=min(100,nitro*2)+'%';$('second').style.width=max(0,nitro*2-100)+'%'
  $('charge').textContent='NITRO　'+Math.floor(nitro/50)+' / 2'+(boost?'　'+boostLeft.toFixed(1)+'s':'')
@@ -4572,7 +4760,7 @@ function display(){
  document.body.classList.toggle('boost',boost&&mode==='race')
  $('call').textContent=elapsed<0?Math.ceil(-elapsed):elapsed<.95?'GO!':''
  const bend=frame(s+max(28,v*1.35)).bend
- $('cue').textContent=contact?'CONTACT':boost?'NITRO ⚡':drift?'DRIFT　'+(driftTime.toFixed(1))+' s':abs(bend)>.009?(bend>0?'RIGHT ❯❯':'❮❮ LEFT'):elapsed>2&&v<1?'↑ 加速':''
+ $('cue').textContent=contact?'CONTACT':boost?'NITRO ⚡':push>0&&heldThrottle()?'EXIT BOOST　+'+Math.round(max(0,(v-launchSpeed)*3.6))+' km/h':drift?'DRIFT　'+Math.round(slideAngle*180/PI)+'°'+(arc>.27?'　READY':''):release>0?'GRIP…':abs(bend)>.009?(bend>0?'RIGHT ❯❯':'❮❮ LEFT'):elapsed>2&&v<1?'↑ 加速':''
  drawMap()
 }
 let portrait=false
@@ -4591,11 +4779,17 @@ function draw(dt,now){
  let dest=a.p.clone().addScaledVector(a.r,portrait?0:-1.42).addScaledVector(a.f,portrait?0:1.06);dest.y+=portrait?2.21:.91;camera.lookAt(dest)
  camera.fov=portrait?51:43
  }else{
- place(player,s,x,slip,-steer*.037*min(1,v/30))
+ place(player,s,x,slip,bodyRoll)
+ player.car.rotation.x+=pitch
+ tyreMarks()
  player.car.visible=viewMode!==2
  player.tail.color.set(held.ArrowDown?0xffae76:0xff1a28)
  player.jets.forEach(j=>{j.visible=boost;j.scale.y=1+.3*sin(now*.04)})
- for(let w of player.wheels)w.rotation.x-=v*dt/.37
+ for(let w of player.wheels){
+  w.rotation.order='YXZ'
+  w.rotation.x-=v*dt/(classic?.341:.373)*(w.position.z>0&&drift?1.23:1)
+  w.rotation.y=w.position.z<0?-steer*.215+slip*.83:0
+ }
  for(let b of bots){let gap=wrap(b.s-s);b.car.visible=gap<460||gap>lengthM-14;place(b,b.s,b.x)}
  const hood=viewMode===2,far=viewMode===1,back=hood?-1.5:(far?10:6.7)+(portrait?3:touch?1.64:0)
  const focus=frame(s+(hood?18:far?14:9))
@@ -4606,7 +4800,7 @@ function draw(dt,now){
  camera.position.addScaledVector(backFrame.r,clamp(offset,-7.75,7.75)-offset)
  let dest=focus.p.clone().addScaledVector(focus.r,x*.87+slip*1.8);dest.y+=hood?.63:portrait?1.45:touch?.44:1.22
  camera.lookAt(dest);camera.rotateZ(-steer*.024*min(v/25,1))
- camera.fov=mix(camera.fov,(portrait?70:58)+v*.139+(boost?6:0),1-exp(-dt*5))
+ camera.fov=mix(camera.fov,(portrait?70:58)+v*.139+(boost?6:push>0&&heldThrottle()?3.5:0),1-exp(-dt*5))
  display()
  }
  lighting(a,menu,now)
