@@ -1,0 +1,153 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>KIRI RUN — 霧峰峠</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#100c21;color:white;font:bold 14px system-ui;overflow:hidden}
+canvas{width:100%;height:100%;position:fixed;inset:0}
+header,footer{position:fixed;left:5%;right:5%;display:flex;align-items:center;justify-content:space-between;letter-spacing:2px;font-size:12px}
+header{top:4%}footer{bottom:4%;text-shadow:0 2px 5px black}
+button{cursor:pointer;background:#141027a8;border:1px solid #ffffff70;color:white;font:bold 13px system-ui;padding:11px 15px;border-radius:4px}
+button:hover,button:active,.on{background:white;color:#17152c}
+main{position:fixed;left:7%;top:18%;text-shadow:0 2px 8px #25112c}
+h1{font:1000 clamp(60px,10vw,17vh)/.83 Arial,sans-serif;letter-spacing:-.085em;transform:skew(-13deg);margin:3vh 0 4vh;text-shadow:3px 5px #372343,6px 8px #ff4951}
+em{color:#ffde64;font-style:normal}
+small{font:700 13px monospace;letter-spacing:3px}
+#go{display:block;margin-top:4vh;padding:16px 35px;background:#ffda51;color:#171226;border:0;font-size:17px;transform:skew(-10deg);box-shadow:4px 4px #ef5159}
+#go:hover{background:white}
+#pad{position:fixed;bottom:4%;width:94%;left:3%;display:flex;gap:8px}
+#pad button{height:64px;min-width:15%;font-size:16px}
+#pad button:nth-child(3){margin-left:auto}
+[hidden]{display:none!important}
+#hud{position:fixed;top:14%;left:5%;right:5%;font:bold 18px monospace;text-shadow:1px 2px 4px black}
+#bar{height:4px;background:#ffda51;margin-top:10px}
+@media(max-width:720px){main{top:16%}footer,header{font-size:10px;letter-spacing:1px}small{font-size:11px}#hud{font-size:14px}#go{padding:12px 24px}h1{font-size:15vw}}
+@media(max-height:510px){main{top:20%}#go{padding:9px 24px}header{top:2%}footer{bottom:2%}}
+</style>
+<canvas id="scene" aria-label="夕暮れの峠道"></canvas>
+<header><b><em>///</em>　KIRI MOTOR CLUB</b><div><button id="sound">♪ OFF</button> <button hidden id="pause">Ⅱ</button></div></header>
+<div id="hud" hidden><span id="speed"></span><span id="timer" style="float:right"></span><div id="bar"></div></div>
+<main id="menu"><small>01　/　DOWNHILL</small><h1 id="title">KIRI <em>RUN</em></h1><div id="info">霧峰峠　／　3.2 km　・　タイムアタック</div><button id="go">スタート　 ▶</button></main>
+<footer id="help"><span id="keys">← → 操舵　 ↑ 加速　 ↓ ブレーキ　 SPACE ドリフト</span><em id="record"></em></footer>
+<div id="pad" hidden><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button><button data-k="ArrowDown">減速</button><button data-k="Space">DRIFT</button><button data-k="ArrowUp">加速</button></div>
+<script>
+const c=scene.getContext('2d'),touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+let w,h,H,mode=0,d=0,v=0,x=0,t=0,steer=0,drift=false,best=0,held={},audio,osc,gain,muted=true
+try{best=+localStorage.kiriBest||0}catch{}
+const fmt=a=>Math.floor(a/60)+':'+(a%60).toFixed(2).padStart(5,'0')
+function score(){record.textContent='BEST　'+(best?fmt(best):'--:--.--')}
+score()
+if(touch)keys.textContent='画面のボタンで操作'
+function resize(){w=innerWidth;h=innerHeight;H=h*.44;let r=Math.min(Math.ceil(devicePixelRatio),2);scene.width=w*r;scene.height=h*r;c.setTransform(r,0,0,r,0,0)}
+onresize=resize;resize()
+sound.onclick=()=>{
+ if(!audio){audio=new AudioContext();osc=audio.createOscillator();gain=audio.createGain();gain.gain.value=0;osc.type='triangle';osc.connect(gain).connect(audio.destination);osc.start()}
+ audio.resume();muted=!muted;sound.textContent=muted?'♪ OFF':'♪ ON'
+}
+function state(n){
+ mode=n;held={};menu.hidden=n===1;hud.hidden=pause.hidden=n!==1;pad.hidden=!touch||n!==1;help.hidden=n===1
+ if(n===2){title.textContent='PAUSE';go.textContent='再開　▶';info.textContent='残り '+Math.ceil(3200-d)+' m'}
+ if(n===3){title.innerHTML='FIN<em>ISH</em>';go.textContent='もう一度　▶';info.textContent=fmt(t)+'　'+(!best||t<best?'自己ベスト更新！':'完走！');if(!best||t<best){best=t;try{localStorage.kiriBest=t}catch{}score()}}
+}
+go.onclick=()=>{if(mode!==2){d=v=x=t=steer=0;drift=false}state(1)}
+pause.onclick=()=>state(2)
+onblur=()=>{if(mode===1)state(2)}
+document.onvisibilitychange=()=>{if(document.hidden)onblur()}
+onkeydown=e=>{
+ let k=e.code
+ if(k==='Escape'&&!e.repeat){if(mode===1)state(2);else if(mode===2)state(1)}
+ if(k==='Enter'&&mode!==1&&!e.repeat){e.preventDefault();go.click()}
+ if(k.startsWith('Arrow')||k==='Space'){e.preventDefault();held[k]=true}
+}
+onkeyup=e=>held[e.code]=false
+for(let b of pad.children){
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);held[b.dataset.k]=true;b.classList.add('on')}
+ b.onlostpointercapture=()=>{held[b.dataset.k]=false;b.classList.remove('on')}
+}
+oncontextmenu=e=>e.preventDefault()
+const sin=Math.sin,abs=Math.abs,curve=z=>.63*sin(z/79+.7)+.42*sin(z/37)+.19*sin(z/21)
+function step(dt){
+ let turn=(held.ArrowRight?1:0)-(held.ArrowLeft?1:0)
+ drift=!!held.Space&&v>48&&!!turn
+ steer+=(turn-steer)*Math.min(1,dt*(drift?5:10))
+ v=Math.max(0,Math.min(175,v+dt*((held.ArrowUp?51-v*.23:-15)-(held.ArrowDown?85:0)-(drift?19:0))))
+ let f=v/135
+ x+=dt*f*(steer*(drift?1.95:1.32)-curve(d)*f*1.34)
+ if(abs(x)>.86){x=Math.sign(x)*.86;v=Math.min(v,Math.max(42,v-110*dt))}
+ d+=v*dt/3.6;t+=dt
+ speed.textContent=Math.round(v)+' km/h '+(drift?'⚡ DRIFT':abs(x)>.85?'⚠':'')
+ timer.textContent=fmt(t)+' / '+Math.max(0,Math.ceil(3200-d))+' m'
+ bar.style.width=Math.min(100,d/32)+'%'
+ if(d>=3200)state(3)
+}
+function rect(color,a,b,l,m){c.fillStyle=color;c.fillRect(a,b,l,m)}
+function poly(color,...p){c.fillStyle=color;c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath();c.fill()}
+function grad(y,end,...colors){let g=c.createLinearGradient(0,y,0,end);colors.forEach((s,i)=>g.addColorStop(i/(colors.length-1),s));return g}
+function car(){
+ c.save();c.translate(w*(mode===1?.5:.61),h*(touch&&mode===1?.72:.81));let s=Math.min(w/560,h/420)*(mode===1?.78:1);c.scale(s,s);c.transform(1,steer*.025,steer*(drift?.66:.19),1,0,0)
+ c.shadowBlur=18;c.shadowColor='#000';rect('#0b0918',-101,-6,202,18);c.shadowBlur=0
+ for(let a of [-101,73])rect('#100f1a',a,-32,28,39)
+ poly('#b5b6d6',-105,-15,-102,-58,-74,-96,-58,-102,58,-102,74,-96,102,-58,105,-15)
+ poly('#fff5e2',-101,-58,-71,-96,71,-96,101,-58)
+ poly(grad(-94,-58,'#753f69','#212039','#12152b'),-87,-59,-66,-94,66,-94,87,-59)
+ for(let i=0;i<5;i++)rect('#ffbaa82b',-65-i*4,-89+i*6,130+i*8,1)
+ for(let a of [-111,90])rect('#191729',a,-68,21,9)
+ rect('#141324',-104,-52,208,35);rect('#faf1e8',-104,-57,208,6)
+ rect('#51495f',-103,-23,206,10);rect('#dadbea',-103,-25,206,7)
+ rect('#171525',-96,-13,192,9)
+ for(let a of [-98,39]){
+ c.shadowColor='#ff1839';c.shadowBlur=drift||held.ArrowDown?30:13
+ rect('#ff2341',a,-47,59,15);c.shadowBlur=0
+ rect('#ffb295',a,-45,59,3);rect('#831831',a+28,-47,3,15)
+ }
+ rect('#fff4cd',-20,-34,40,19);c.fillStyle='#171427';c.font='bold 12px monospace';c.fillText('K・01',-16,-20)
+ rect('#9996aa',65,-10,19,10);rect('#171425',68,-9,13,7)
+ c.restore()
+}
+function draw(){
+ let play=mode===1,k=play?curve(d):.74,base=w*(play?.5:.61),R=Math.min(w*.92,h*1.15)
+ rect(grad(0,H,'#161433','#653469','#f26472','#ffbb68'),0,0,w,H+1)
+ for(let i=0;i<95;i++)rect('#ffe9dd99',w*(sin(i*82)+1)/2,H*.6*(i%17)/17,1.4,1.4)
+ let r=Math.min(h*.135,w*.145)
+ for(let j=-r;j<r;j+=2){let a=Math.sqrt(r*r-j*j);if(j<0||j%12<8)rect('#ffed97',w*.76-a,H*.61+j,a*2,2.2)}
+ for(let m=0;m<3;m++){
+ for(let i=0;i<w;i+=3){
+ let q=i/h+d*.0008+m*17,y=H*(.78+m*.11+.12*sin(q*8)+.052*sin(q*26)+.024*sin(q*57)+.012*sin(i))
+ rect(['#a34c72','#55305d','#251e43'][m],i,y,3,H-y+1)
+ if(m===2&&i%9===0)rect('#ffbf78',i,y+8+sin(i)*5,2,2)
+ }}
+ rect(grad(H,h,'#392643','#100d22'),0,H,w,h)
+ function center(p){return base+R*(k*.56*(1-p)**2-(play?x*p:0))}
+ for(let i=1;i<=h-H+1;i+=2){
+ let p=i/(h-H),z=d+19/p-19,a=center(p),l=R*p,alt=Math.floor(z/4)%2
+ let line=(col,b,e)=>rect(col,a+l*b,Math.floor(H)+i-1,l*(e-b),2)
+ line(alt?'#dc4654':'#fff0cd',-1.06,1.06);line(alt?'#38334b':'#363149',-1,1)
+ line('#ffe2a2',-.012,.012);for(let u of [-.945,.925])line('#eee2df',u,u+.02)
+ if(z>3197&&z<3200)for(let n=-10;n<10;n++)line((n+Math.floor(z))%2?'white':'black',n/10,n/10+.1)
+ }
+ for(let z=240-d%6;z> -6;z-=6){
+ let p=19/(19+z),a=center(p),y=H+p*(h-H),l=R*p
+ for(let u of [-1,1]){
+ let b=a+u*l*1.11
+ if(b< -l||b>w+l)continue
+ let n=Math.round((z+d)/6)
+ if(n%2===0){
+ let f=a+u*l*1.52
+ for(let j=0;j<3;j++)poly('#131328',f,y-l*(1.05-j*.25),f-l*(.2+j*.06),y-l*(.54-j*.25),f+l*(.2+j*.06),y-l*(.54-j*.25))
+ }
+ rect('#77708a',b,y-l*.14,l*.022,l*.15)
+ let p2=19/(25+z),b2=center(p2)+u*R*p2*1.11,y2=H+p2*(h-H)
+ poly('#ada2af',b,y-l*.14,b2,y2-R*p2*.14,b2,y2-R*p2*.085,b,y-l*.085)
+ rect('#ff9757',b,y-l*.14,l*.024,l*.026)
+ if(n%5===0){
+ rect('#19162d',b,y-l*.86,l*.016,l*.74)
+ rect('#19162d',b,y-l*.86,-u*l*.22,l*.018)
+ c.shadowColor='#ff9351';c.shadowBlur=16;rect('#ffefb6',b-u*l*.22,y-l*.85,-u*l*.09,l*.02);c.shadowBlur=0
+ }
+ }}
+ if(!play)rect(grad(0,h,'#130b2426','#10091c00','#09091bea'),0,0,w,h)
+ car()
+ if(play&&drift)for(let i=0;i<22;i++){let f=(t*2+i*.047)%1;c.beginPath();c.arc(base+(i%2?1:-1)*R*(.12+f*.19),h*(touch?.72:.81)+f*45,R*f*.08,0,7);c.fillStyle='#efdcff24';c.fill()}
+}
+let last=0
+function loop(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(mode===1)step(dt);if(audio){gain.gain.setTargetAtTime(!muted&&mode===1?.09:0,audio.currentTime,.04);osc.frequency.value=55+v*.65+v%38*2}draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop)
+</script></html>
