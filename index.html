@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>KIRI RUN 3D • 箱根 / 首都環状 / 湾岸グランプリ</title>
+<!doctype html><html lang="ja"><head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>KIRI RUN 3D • 箱根 / 霧鏡湖 / 首都環状 / 湾岸グランプリ</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 :root{--lime:#d9ff33;--navy:#09112a;--edge:max(4vw,env(safe-area-inset-left));font:bold 14px Arial,"Hiragino Kaku Gothic ProN",sans-serif;color:white}
@@ -144,7 +144,7 @@ h1{font-size:min(11.5vw,13vh);margin:1.5vh 0 2vh}
 <canvas id="view" aria-label="3Dレース"></canvas><div id="veil"></div>
 <header><b id="brand"><em>///</em> KIRI MOTOR CLUB</b><button id="auto" hidden>自動加速 ON</button><button id="audioBtn">♪ ON</button><button id="cam">視点切替</button><button id="pause" hidden>Ⅱ 停止</button></header>
 <main id="menu"><div id="eyebrow">BAY CITY　/　GRAND PRIX</div><h1 id="heading">KIRI<br> <em>RUN</em></h1>
-<nav id="courses" aria-label="コース選択"><button id="hakone">箱根峠</button><button id="tokyo"><i>C1</i>首都環状</button><button id="bay"><i>BAY</i>霧峰湾岸</button></nav><div id="summary">霧峰ベイサーキット</div>
+<nav id="courses" aria-label="コース選択"><button id="hakone">箱根峠</button><button id="lake">霧鏡湖</button><button id="tokyo"><i>C1</i>首都環状</button><button id="bay"><i>BAY</i>霧峰湾岸</button></nav><div id="summary">霧峰ベイサーキット</div>
 <nav id="period" aria-label="時間帯"><button id="day">☀ 昼</button><button id="night">☾ 夜</button><span id="mission"></span></nav>
 <nav id="cars"  aria-label="車種選択"><button id="ae86"><i></i>ハチロク</button><button id="kr"><i></i>K16</button><button id="gt"><i></i>GT-01</button></nav><div id="tune"></div>
 <div id="actions"><button id="start">レース開始　▶</button><button id="practice">ひとり練習</button><button id="rotate">↻ 車を回す</button><button id="again" hidden>やり直す</button><button id="garage" hidden>車種選択</button></div></main>
@@ -4031,11 +4031,13 @@ let seed=217
 function random(){seed=(seed*16807)%2147483647;return seed/2147483647}
 const touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
 const selectedTrack=new URLSearchParams(location.search).get('course')
-const hakone=selectedTrack==='hakone',bay=selectedTrack==='bay',tokyo=!hakone&&!bay
+const courseId=['hakone','lake','bay'].includes(selectedTrack)?selectedTrack:'tokyo'
+const hakone=courseId==='hakone',lake=courseId==='lake',bay=courseId==='bay',tokyo=courseId==='tokyo',alpine=hakone||lake
+const courseTitle={hakone:'HAKONE',lake:'LAKE MUKYO',tokyo:'TOKYO',bay:'BAY CITY'}[courseId]
 const period=new URLSearchParams(location.search).get('time')
 const night=period==='night'||(period!=='day'&&tokyo)
 const clockId=night?'night':'day'
-const recordKey=(hakone?'kiriPass':tokyo?'kiriC1Night':'kiriBay2')+(night===tokyo?'':'_'+clockId)
+const recordKey={hakone:'kiriPass',lake:'kiriLake',tokyo:'kiriC1Night',bay:'kiriBay2'}[courseId]+(night===tokyo?'':'_'+clockId)
 function selectTrack(course,time){
  const url=new URL(location.href)
  url.searchParams.set('course',course);url.searchParams.set('car',model)
@@ -4043,17 +4045,17 @@ function selectTrack(course,time){
 }
 for(const time of ['day','night']){
  $(time).setAttribute('aria-pressed',String(time===clockId))
- $(time).onclick=()=>{if(time!==clockId)selectTrack(hakone?'hakone':tokyo?'tokyo':'bay',time)}
+ $(time).onclick=()=>{if(time!==clockId)selectTrack(courseId,time)}
 }
-for(const id of ['hakone','tokyo','bay']){
- const selected=id===(hakone?'hakone':tokyo?'tokyo':'bay')
+for(const id of ['hakone','lake','tokyo','bay']){
+ const selected=id===courseId
  $(id).setAttribute('aria-pressed',String(selected))
  $(id).onclick=()=>{
  if(selected)return
  selectTrack(id,clockId)
  }
 }
-$('eyebrow').textContent=(hakone?'HAKONE':tokyo?'TOKYO':'BAY CITY')+(night?'　/　NIGHT RUN':'　/　DAY RUN')
+$('eyebrow').textContent=courseTitle+(night?'　/　NIGHT RUN':'　/　DAY RUN')
 let autoGas=touch
 if(touch){
  document.body.classList.add('touch');$('auto').hidden=false
@@ -4064,7 +4066,7 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.12,2600)
 let renderer
 try{renderer=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'})}
 catch(e){$('heading').textContent='WebGL 2';$('summary').textContent='ブラウザのハードウェアアクセラレーションを有効にしてください';$('actions').hidden=true;throw e}
-scene.fog=new T.FogExp2(night?(hakone?0x242c50:0x171d3c):hakone?0xb4cbdf:0xbaccdf,night?(hakone?.00158:.00187):hakone?.0011:.00165)
+scene.fog=lake?new T.FogExp2(night?0x22344f:0xc2d5dc,night?.00135:.0012):new T.FogExp2(night?(hakone?0x242c50:0x171d3c):hakone?0xb4cbdf:0xbaccdf,night?(hakone?.00158:.00187):hakone?.0011:.00165)
 scene.add(new T.HemisphereLight(night?0xa9c5ff:0xe1efff,night?0x7060ae:0xa9b7d4,night?1.04:1.46))
 const sun=new T.DirectionalLight(night?0xb5d8ff:0xffe2bc,night?1.34:2.75);sun.position.set(150,190,-160);scene.add(sun)
 function texture(w,h,paint){
@@ -4150,9 +4152,14 @@ const mountainKnots=[
  [810,15,60],[805,22,252],[710,34,324],[580,47,321],[460,61,410],[310,76,446],[205,88,403],[81,105,468],[-57,119,491],[-155,137,408],[-276,155,399],[-431,175,449],[-555,187,390],[-613,190,284],
  [-589,181,172],[-664,164,87],[-746,149,32],[-761,146,-112],[-723,150,-247],[-637,163,-346],[-510,175,-351],[-417,179,-450],[-281,171,-472],[-200,160,-395],[-211,151,-284],[-120,140,-226],[-32,130,-289],[-33,119,-416],[49,107,-488],[169,96,-469],[254,87,-366],[198,79,-271],[92,70,-204],[101,62,-123],[193,56,-116],[340,46,-221],[445,40,-171],[539,33,-261],[663,28,-273],[758,22,-223],[810,18,-163]
 ]
-const landmarks=[[0,'小田原料金所'],[5,'ターンパイク'],[13,'大観山'],[16,'芦ノ湖'],[19,'元箱根'],[21,'国道1号'],[24,'小涌谷'],[28,'宮ノ下'],[31,'大平台'],[35,'塔ノ沢'],[36,'箱根湯本'],[37,'かまぼこ直線'],[39,'早川']]
+// Mukyo lake: an original clockwise loop, 3.9 km, water always on the right.
+const WATER=12,lakeKnots=[
+ [-470,17,200],[-480,17,60],[-470,18,-70],[-500,20,-180],[-455,22,-280],[-350,24,-315],[-285,27,-395],[-190,31,-440],[-95,35,-405],[-55,38,-310],[-5,39,-225],[78,39,-210],[125,41,-285],[140,46,-390],[205,52,-470],[315,58,-495],[412,60,-440],[405,57,-345],
+ [320,52,-300],[285,47,-230],[345,42,-172],[450,37,-165],[532,32,-95],[542,27,15],[502,23,120],[512,20,230],[440,18,330],[335,18,352],[245,19,305],[130,19,292],[20,20,340],[-60,20,430],[-170,19,455],[-265,18,395],[-345,17,400],[-430,17,335]
+]
+const landmarks=lake?[[0,'ボート桟橋'],[2,'白樺並木'],[6,'沢口'],[9,'灯見岬'],[13,'霧見坂'],[15,'霧見台'],[18,'つづら下り'],[22,'岩洞門'],[24,'東の浜'],[27,'葦の入江'],[30,'キャンプ場'],[33,'水守の森']]:[[0,'小田原料金所'],[5,'ターンパイク'],[13,'大観山'],[16,'芦ノ湖'],[19,'元箱根'],[21,'国道1号'],[24,'小涌谷'],[28,'宮ノ下'],[31,'大平台'],[35,'塔ノ沢'],[36,'箱根湯本'],[37,'かまぼこ直線'],[39,'早川']]
 
-const route=new T.CatmullRomCurve3((hakone?mountainKnots:tokyo?[
+const route=new T.CatmullRomCurve3((hakone?mountainKnots:lake?lakeKnots:tokyo?[
  [-350,16,448],[-351,20,264],[-370,11,162],[-464,8,81],[-506,7,-18],[-461,9,-98],[-360,14,-171],[-345,10,-261],[-394,5,-353],[-364,7,-466],[-258,14,-537],[-167,20,-564],[-84,17,-627],[28,15,-629],[116,11,-579],[228,10,-580],[302,17,-529],[346,21,-446],[448,18,-411],[502,13,-322],[462,10,-243],[398,12,-179],[407,16,-79],[341,17,-4],[255,12,73],[203,10,188],[217,14,298],[276,17,386],[243,19,485],[158,16,543],[54,11,521],[-41,9,546],[-145,10,631],[-258,12,628],[-339,14,559]
 ]:[
  [0,10,240],[0,14,30],[0,11,-105],[45,9,-225],[180,5,-310],[335,4,-290],[405,5,-182],[345,8,-92],[226,15,-60],[196,20,40],[306,22,91],[465,12,75],[560,6,180],[523,5,287],[398,7,330],[253,12,287],[172,14,388],[83,10,411],[6,9,350]
@@ -4170,6 +4177,16 @@ function frame(s){
  let f=a.f.clone().lerp(b.f,q).normalize(),r=V(-f.z,0,f.x).normalize()
  return {p:a.p.clone().lerp(b.p,q),f,r,yaw:atan2(-f.x,-f.z),bend:section(i+5).f.clone().sub(section(i-5).f).dot(r)/(10*unit)}
 }
+// Distance lookup makes roadside features and sector HUD share the same positions.
+function knot(k){
+ const [x,y,z]=(lake?lakeKnots:mountainKnots)[k];let closest=Infinity,index=0
+ for(let i=0;i<N;i++){let p=path[i].p,d=(p.x-x)**2+(p.z-z)**2;if(d<closest){closest=d;index=i}}
+ return index
+}
+const inletAt=(x,z)=>((x-190)/82)**2+((z-345)/104)**2
+const bridge=i=>{if(!lake)return false;const {p}=section(i);return inletAt(p.x,p.z)<.93}
+const shedFrom=lake?knot(22)-8:0,shedTo=lake?knot(23)+22:0,shed=i=>lake&&i>=shedFrom&&i<=shedTo
+let sweep=null
 // Batch repeated scenery into instanced meshes.
 const batches=new Map(),dummy=new T.Object3D()
 function block(mat,p,w,h,l,yaw=0,pitch=0,roll=0,geo=cube){
@@ -4182,11 +4199,11 @@ function beam(mat,p,q,w,h=w){
  if(!batches.has(mat))batches.set(mat,{geo:cube,items:[]})
  batches.get(mat).items.push(dummy.matrix.clone())
 }
-function stripe(mat,left,right,y,dy=0,period=1,count=1){
+function stripe(mat,left,right,y,dy=0,period=1,count=1,keep=null){
  let xyz=[],uv=[],idx=[]
  for(let i=0;i<=N;i++){
  xyz.push(...point(i,left,y).toArray(),...point(i,right,y+dy).toArray());uv.push(0,i/5,1,i/5)
- if(i<N&&i%period<count){let j=i*2;idx.push(j,j+1,j+2,j+2,j+1,j+3)}
+ if(i<N&&i%period<count&&(!keep||keep(i))){let j=i*2;idx.push(j,j+1,j+2,j+2,j+1,j+3)}
  }
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();mesh(scene,g,mat)
 }
@@ -4271,7 +4288,7 @@ if(night)pavement.onBeforeCompile=shader=>{
 }
 stripe(pavement,-8.6,8.6,0)
 
-if(hakone){stripe(gold,-.1,.1,.022)}else{stripe(white,-2.65,-2.5,.022,0,5,2);stripe(white,2.5,2.65,.022,0,5,2)}
+if(hakone){stripe(gold,-.1,.1,.022)}else if(lake){stripe(white,-.09,.09,.022,0,5,2)}else{stripe(white,-2.65,-2.5,.022,0,5,2);stripe(white,2.5,2.65,.022,0,5,2)}
 function sign(text,fg,bg){
  let map=texture(768,128,(c,w,h)=>{
  c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.textAlign='center';c.font='italic 1000 84px Arial';c.fillText(text,w/2,94,735)
@@ -4341,7 +4358,7 @@ function tone(start,end,duration){
 const brands=[sign('///  KIRI   RUN','#d9ff33','#0a1831'),sign('VECTOR   GT','#ffffff','#ea3922'),sign('APEX   /   07','#15234a','#f6fafb')]
 const chevs=[sign('❮  ❮  ❮  ❮','#edff44','#101734'),sign('❯  ❯  ❯  ❯','#edff44','#101734')]
 const districts=[[0,'一ノ橋','Ichinohashi'],[.104,'谷町','Tanimachi'],[.19,'三宅坂','Miyakezaka'],[.31,'竹橋','Takebashi'],[.388,'神田橋','Kandabashi'],[.486,'江戸橋','Edobashi'],[.58,'京橋','Kyobashi'],[.674,'汐留','Shiodome'],[.772,'浜崎橋','Hamazakibashi'],[.89,'芝公園','Shibakoen']]
-const tube=i=>hakone?false:tokyo?(i>N*.09&&i<N*.148)||(i>N*.216&&i<N*.258)||(i>N*.677&&i<N*.726):i>N*.436&&i<N*.522
+const tube=i=>alpine?false:tokyo?(i>N*.09&&i<N*.148)||(i>N*.216&&i<N*.258)||(i>N*.677&&i<N*.726):i>N*.436&&i<N*.522
 const ice=flat(night?0x91eaff:0xe8f5ff),ruby=flat(night?0xff4937:0xd82719)
 const railSteel=lam(0x556479)
 const flag=new T.MeshBasicMaterial({side:T.DoubleSide,map:texture(128,512,(c,w,h)=>{
@@ -4353,13 +4370,13 @@ const flag=new T.MeshBasicMaterial({side:T.DoubleSide,map:texture(128,512,(c,w,h
 for(let side of [-1,1]){
  let a=x=>x*side
  stripe(white,a(7.42),a(7.61),.025);if(bay){stripe(red,a(7.8),a(8.5),.025);stripe(white,a(7.8),a(8.5),.035,0,2,1)}else stripe(gold,a(8.15),a(8.21),.033)
- if(!hakone){stripe(cement,a(8.55),a(8.55),-1.6,2.25);stripe(dark,a(8.56),a(8.56),.65,.35)
+ if(!alpine){stripe(cement,a(8.55),a(8.55),-1.6,2.25);stripe(dark,a(8.56),a(8.56),.65,.35)
  stripe(white,a(8.55),a(8.55),1,.11)}
  for(let i=0;i<N;i++){
  let yaw=path[i].yaw,p=(x,y)=>point(i,a(x),y),bend=section(i+4).f.clone().sub(section(i-4).f).dot(path[i].r)
  if(i%3===0){
   const outer=bend*side<-.08
-  block(outer?ruby:ice,p(hakone?8.29:8.49,hakone?.67:.83),.12,.18,.51,yaw)
+  block(outer?ruby:ice,p(lake?8.24:hakone?8.29:8.49,lake?.5:hakone?.67:.83),.12,.18,.51,yaw)
   if(outer||i%9===0){
    block(railSteel,p(8.68,1.06),.14,.94,.16,yaw)
    block(outer?ruby:light,p(8.68,1.49),.18,.25,.19,yaw)
@@ -4379,14 +4396,14 @@ for(let side of [-1,1]){
  block(dark,p(9.5,3.5),1.5,7,4.5,yaw);block(dark,p(4.5,7.3),10,1,4.6,yaw)
  block(light,p(5.5,6.7),.32,.15,2.7,yaw);block(gold,p(8.68,2),.16,.19,3.8,yaw)
  if(i%4===0)block(cement,p(8.7,4),.32,6,.5,yaw)
- }else if(!hakone&&i%12===0){
+ }else if(!alpine&&i%12===0){
  block(dark,p(8.8,4.2),.17,8.4,.17,yaw);beam(dark,p(8.8,8.3),p(6.2,9),.14);block(light,p(5.8,9),1.1,.16,.32,yaw)
  }
  if(i%4===0&&bend*side<-.16){
- if(hakone)block(dark,p(8.98,1),.15,2,.16,yaw)
+ if(alpine)block(dark,p(8.98,1),.15,2,.16,yaw)
  block(chevs[side===1?0:1],p(8.98,1.88),6,1.13,.07,yaw-side*1.35)
  }else if(bay&&i%17===0&&!tube(i))block(brands[i%3],p(9.12,1.88),8,1.35,.1,yaw-side*1.41)
- if(!hakone&&i%9===0)block(cement,p(5,-16),2,30,3,yaw)
+ if(!alpine&&i%9===0)block(cement,p(5,-16),2,30,3,yaw)
  }
  if(!bay)continue
  // Two suspension towers and curved cables over the bay.
@@ -4411,23 +4428,16 @@ if(bay)for(let i of [0,Math.floor(N*.32),Math.floor(N*.434),Math.floor(N*.7)]){
  block(light,point(i,0,6.18),16,.09,.28,yaw)
 }
 for(let i=0;i<32;i++)for(let j=0;j<3;j++)block((i+j)%2?white:dark,point(0,(i-15.5)*.48,.052).addScaledVector(path[0].f,-j*.48),.48,.025,.48,path[0].yaw,Math.asin(path[0].f.y))
-if(hakone){
-// Distance lookup makes roadside features and sector HUD share the same positions.
-function knot(k){
- const [x,y,z]=mountainKnots[k];let closest=Infinity,index=0
- for(let i=0;i<N;i++){let p=path[i].p,d=(p.x-x)**2+(p.z-z)**2;if(d<closest){closest=d;index=i}}
- return index
-}
-landmarks.forEach(l=>l.push(knot(l[0])))
-const wood=lam(0x67402c),vermilion=lam(0xe33717),slate=lam(0x323947),snow=lam(0xfffaf3)
+// Trees, canopy noise and terrain shading shared by the two mountain courses.
+function alpineKit(mist,windows){
 // Crossed branches give the verge depth without thousands of leaf meshes.
 const sprig=new T.PlaneGeometry()
-function treeMaterial(pine,hue){
+function treeMaterial(pine,hue,bark='#483a2c'){
  let id=123+hue
  const rand=()=>((id=id*16807%2147483647)/2147483647)
  const map=texture(384,512,(c,w,h)=>{
   function limb(x,y,u,v,r){
-   c.strokeStyle='#483a2c';c.lineWidth=r;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
+   c.strokeStyle=bark;c.lineWidth=r;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
   }
   function spray(x,y,r,shade){
    for(let k=0;k<74;k++){
@@ -4456,6 +4466,57 @@ function treeMaterial(pine,hue){
  })
  return new T.MeshBasicMaterial({map,alphaTest:.39,color:night?0x596482:0xffffff,side:T.DoubleSide})
 }
+const canopy=texture(256,256,(c,w,h)=>{
+ let r=812
+ const pixels=c.createImageData(w,h)
+ for(let i=0;i<w*h*4;i+=4){
+  r=r*16807%2147483647
+  pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=Math.floor(r/2147483647*255)
+  pixels.data[i+3]=255
+ }
+ c.putImageData(pixels,0,0)
+})
+canopy.wrapS=canopy.wrapT=T.RepeatWrapping
+canopy.colorSpace=T.NoColorSpace
+
+const terrainMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+terrainMat.onBeforeCompile=shader=>{
+ shader.vertexShader='varying vec3 ridge;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nridge=position;')
+ shader.uniforms.canopy={value:canopy}
+ shader.fragmentShader='uniform sampler2D canopy; varying vec3 ridge;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+ vec2 p=ridge.xz+ridge.y*.48;
+ vec2 uvHill=p*.00018;
+ float n=.5*texture2D(canopy,uvHill).r+.31*texture2D(canopy,uvHill*3.8).r+.19*texture2D(canopy,uvHill*11.).r;
+
+ float micro=texture2D(canopy,p*.003).r;
+ outgoingLight*=(.39+.93*n)*(.68+.59*micro);
+ ${night?`
+ float mist=1.-smoothstep(${mist}.,${mist+240}.,ridge.y);
+ outgoingLight=outgoingLight*vec3(.52,.62,.84)+vec3(.023,.04,.091)*mist;
+ float windowLight=step(.935,texture2D(canopy,p*.0018).r)*smoothstep(.58,.72,n);
+ outgoingLight+=vec3(1.,.54,.16)*windowLight*mist*${windows?'1.':'0.'};`:''}
+ outgoingLight+=vec3(.036,.032,.014)*smoothstep(.58,.82,n);
+ #include <opaque_fragment>`)
+}
+function mountainSurface(cols,rows,position){
+ const pts=[],colors=[],faces=[]
+ for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+  let [x,y,z,col]=position(i/cols,j/rows)
+  pts.push(x,y,z);colors.push(...new T.Color(col).toArray())
+  let n=j*(cols+1)+i
+  if(i&&j)faces.push(n-cols-2,n-1,n,n-cols-2,n,n-cols-1)
+ }
+ let g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ g.setIndex(faces);g.computeVertexNormals();mesh(scene,g,terrainMat)
+}
+return {sprig,treeMaterial,canopy,terrainMat,mountainSurface}
+}
+if(hakone){
+const {sprig,treeMaterial,mountainSurface}=alpineKit(70,true)
+landmarks.forEach(l=>l.push(knot(l[0])))
+const wood=lam(0x67402c),vermilion=lam(0xe33717),slate=lam(0x323947),snow=lam(0xfffaf3)
 const forest=[treeMaterial(true,140),treeMaterial(true,99),treeMaterial(false,25),treeMaterial(false,49),treeMaterial(false,11)]
 const crest=knot(12),past=knot(14),lakeStart=knot(15),lakeEnd=knot(19),town=knot(35)
 // Evergreen slopes, maple groves and open windows toward Lake Ashi.
@@ -4488,51 +4549,6 @@ for(let side of [-1,1]){
 const mountain=new T.ConeGeometry(1,1,19)
 const ridges=[0x3f6e67,0x467563,0x537573].map(lam)
 // Build connected ridgelines. A distance field constrains the valley floor below the track.
-const canopy=texture(256,256,(c,w,h)=>{
- let r=812
- const pixels=c.createImageData(w,h)
- for(let i=0;i<w*h*4;i+=4){
-  r=r*16807%2147483647
-  pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=Math.floor(r/2147483647*255)
-  pixels.data[i+3]=255
- }
- c.putImageData(pixels,0,0)
-})
-canopy.wrapS=canopy.wrapT=T.RepeatWrapping
-canopy.colorSpace=T.NoColorSpace
-
-const terrainMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-terrainMat.onBeforeCompile=shader=>{
- shader.vertexShader='varying vec3 ridge;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nridge=position;')
- shader.uniforms.canopy={value:canopy}
- shader.fragmentShader='uniform sampler2D canopy; varying vec3 ridge;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
- vec2 p=ridge.xz+ridge.y*.48;
- vec2 uvHill=p*.00018;
- float n=.5*texture2D(canopy,uvHill).r+.31*texture2D(canopy,uvHill*3.8).r+.19*texture2D(canopy,uvHill*11.).r;
-
- float micro=texture2D(canopy,p*.003).r;
- outgoingLight*=(.39+.93*n)*(.68+.59*micro);
- ${night?`
- float mist=1.-smoothstep(70.,310.,ridge.y);
- outgoingLight=outgoingLight*vec3(.52,.62,.84)+vec3(.023,.04,.091)*mist;
- float windowLight=step(.935,texture2D(canopy,p*.0018).r)*smoothstep(.58,.72,n);
- outgoingLight+=vec3(1.,.54,.16)*windowLight*mist;`:''}
- outgoingLight+=vec3(.036,.032,.014)*smoothstep(.58,.82,n);
- #include <opaque_fragment>`)
-}
-function mountainSurface(cols,rows,position){
- const pts=[],colors=[],faces=[]
- for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-  let [x,y,z,col]=position(i/cols,j/rows)
-  pts.push(x,y,z);colors.push(...new T.Color(col).toArray())
-  let n=j*(cols+1)+i
-  if(i&&j)faces.push(n-cols-2,n-1,n,n-cols-2,n,n-cols-1)
- }
- let g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(pts,3))
- g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- g.setIndex(faces);g.computeVertexNormals();mesh(scene,g,terrainMat)
-}
 const anchors=path.filter((_,i)=>i%4===0).map(a=>a.p)
 mountainSurface(169,116,(u,v)=>{
  const x=u*2450-1280,z=v*1680-840
@@ -4623,6 +4639,267 @@ for(let u of [-1,1]){
  for(let rot of [-.72,.72])block(gold,point(crossing,u*8.8,7),3,.34,.29,path[crossing].yaw,0,rot)
 }
 
+}else if(lake){
+// Mukyo lake: an original loop. ground() is the single source of truth for
+// the valley, so the verge, trees, reeds, boats and water edge always agree.
+const {sprig,treeMaterial,canopy,terrainMat,mountainSurface}=alpineKit(10,false)
+landmarks.forEach(l=>l.push(knot(l[0])))
+const ease=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)}
+const camp=V(22,0,424),isle=V(45,0,62),deckAt=knot(15),pier=24
+const posts=path.filter((_,i)=>i%4===0).map((a,n)=>({...a,i:n*4,grade:a.f.y/Math.hypot(a.f.x,a.f.z),roof:ease(shedFrom-7,shedFrom+3,n*4)*(1-ease(shedTo-3,shedTo+7,n*4))}))
+function ground(X,Z){
+ let near=Infinity,hit,sum=0,weight=0
+ for(const a of posts){
+  const d=(X-a.p.x)**2+(Z-a.p.z)**2,q=1/(d*d+1)
+  sum+=a.p.y*q;weight+=q;if(d<near){near=d;hit=a}
+ }
+ const d=Math.sqrt(near),dx=X-hit.p.x,dz=Z-hit.p.z
+ const inside=dx*hit.r.x+dz*hit.r.z>0
+ const level=mix(hit.p.y+clamp(dx*hit.f.x+dz*hit.f.z,-8,8)*hit.grade,sum/weight,ease(16,70,d))
+ const grain=sin(X*.061+Z*.023)*1.6+sin(Z*.083-X*.031)*1.3
+ let h
+ if(inside){
+  h=max(WATER-7,level-.45-max(0,d-13)*.6+grain*ease(13,34,d))
+  const r=Math.hypot(X-isle.x,(Z-isle.z)*1.25)
+  h=max(h,WATER+6.5-max(0,r-11)*.33+grain*.35*ease(8,20,r))
+ }else{
+  const swell=44+27*sin(X*.0121-Z*.0087+.8)+13*sin(X*.029+1.1)+10*sin(Z*.034-X*.008)
+  const flat=ease(30,74,Math.hypot(X-camp.x,Z-camp.z))
+  h=level-.3+flat*(ease(13,150,d)*swell+ease(140,430,d)*74+grain*ease(16,60,d))+hit.roof*12*ease(10,25,d)
+ }
+ const e=inletAt(X,Z)
+ if(e<1)h=min(h,mix(WATER-6,h,ease(.52,1,e)))
+ return {h,d,inside}
+}
+const high=(X,Z)=>ground(X,Z).h
+const grass=0x75934a,wood=lam(0x7b5636),bark=lam(0x4d3626),slate=lam(0x3a4654),stone=lam(0x8b938f),teal=lam(0x1d7f86),sand=0xaba183
+const pearl=flat(night?0xbdf3ff:0xf4fbff),paper=flat(night?0xffb659:0xfff0cf)
+if(night)teal.emissive.set(0x0b3b44)
+const glowMat=(color,opacity)=>new T.MeshBasicMaterial({map:haloTex,color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})
+const plane=new T.PlaneGeometry()
+const soil=(h,inside,slope)=>h<WATER+1.1?sand:inside?(slope>.5?0x567a45:0x688746):h>88?0x4b6f57:slope>.5?0x3c6844:0x57803f
+mountainSurface(170,154,(u,v)=>{
+ const X=u*1700-830,Z=v*1540-790,g=ground(X,Z)
+ const h=g.h-3.2*(1-ease(16,27,g.d))
+ return [X,h,Z,soil(g.h,g.inside,g.d>40?.6:.2)]
+})
+// The verge follows the same surface at road resolution and hides the mesh edge.
+for(const side of [-1,1]){
+ const reach=[8.4,11,14,18,23,29.5],xyz=[],col=[],idx=[]
+ for(let i=0;i<=N;i++)reach.forEach((r,k)=>{
+  const p=point(i,side*r,k<2?-.06-k*.09:0);if(k>1)p.y=high(p.x,p.z)-(k===5?.35:0)
+  xyz.push(p.x,p.y,p.z);col.push(...new T.Color(k<2?grass:soil(p.y,side>0,k>3?.6:.3)).toArray())
+  if(i<N&&k<5&&!bridge(i)&&!bridge(i+1)){const n=i*6+k;idx.push(n,n+1,n+6,n+6,n+1,n+7)}
+ })
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3))
+ g.setIndex(idx);g.computeVertexNormals();mesh(scene,g,terrainMat).receiveShadow=true
+}
+for(const band of [0,1])mountainSurface(320,15,(u,v)=>{
+ const t=u*2*PI,r=880+band*330+v*230+sin(11*t+band)*34+sin(t*37+v*6)*12
+ const y=-40+v*(255+band*150+62*sin(5*t+band*2.1)+38*sin(12*t+.7)+15*cos(29*t)+6*sin(71*t))
+ return [20+cos(t)*r,y,-20+sin(t)*r*.9,v>.82?0x7e98a0:v>.45?0x456c66:0x2f5b4c]
+})
+// Water: sky, a soft ridge silhouette and the moon or sun, broken by ripples.
+const [glint,lift]=night?[-1.07,.314]:[-1.238,.163]
+const mirror=new T.MeshBasicMaterial({color:0xffffff})
+mirror.onBeforeCompile=shader=>{
+ Object.assign(shader.uniforms,{waterTime,heaven:{value:sky},ripples:{value:canopy}})
+ shader.vertexShader='varying vec3 spot;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot=(modelMatrix*vec4(position,1.)).xyz;')
+ shader.fragmentShader='varying vec3 spot;uniform float waterTime;uniform sampler2D heaven,ripples;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+ vec3 look=normalize(spot-cameraPosition);
+ vec2 q=spot.xz*.0017,w=vec2(waterTime*.0031,-waterTime*.0023);
+ vec2 swell=vec2(texture2D(ripples,q+w).r,texture2D(ripples,q.yx-w+.37).r)-.5;
+ vec2 chop=vec2(texture2D(ripples,q*3.7-w*2.).r,texture2D(ripples,q.yx*3.9+w*2.+.61).r)-.5;
+ vec3 n=normalize(vec3(swell.x*.15+chop.x*.09,1.,swell.y*.15+chop.y*.09));
+ vec3 back=reflect(look,n);back.y=abs(back.y);
+ float turn=atan(back.z,back.x);
+ vec3 above=textureLod(heaven,vec2(turn*.15915494+.5,asin(clamp(back.y,0.,1.))*.31830989+.5),1.).rgb;
+ float crest=.15+.035*sin(turn*5.)+.022*sin(turn*12.+.7)+.01*sin(turn*31.);
+ above=mix(${night?'vec3(.010,.026,.046)':'vec3(.105,.205,.185)'},above,smoothstep(crest-.025,crest+.035,back.y));
+ float fres=mix(.1,1.,pow(1.-clamp(dot(-look,n),0.,1.),3.2));
+ vec3 spark=vec3(${(cos(glint)*cos(lift)).toFixed(4)},${sin(lift).toFixed(4)},${(sin(glint)*cos(lift)).toFixed(4)});
+ float shine=pow(max(0.,dot(back,spark)),${night?'190.':'240.'});
+ diffuseColor.rgb=mix(${night?'vec3(.006,.022,.044)':'vec3(.022,.165,.185)'},above,fres*.9)+${night?'vec3(.62,.78,.95)':'vec3(1.,.83,.6)'}*shine;`)
+}
+mesh(scene,new T.PlaneGeometry(1480,1330),mirror,20,WATER,-10).rotation.x=-PI/2
+
+// Lake side: log fence. Hill side: mossy dry-stone kerb.
+const open=i=>!bridge(i),outer=i=>!bridge(i)&&!shed(i)
+stripe(wood,8.36,8.36,.36,.2,1,1,open);stripe(wood,8.36,8.36,.74,.2,1,1,open)
+stripe(stone,-8.34,-8.34,0,.62,1,1,outer);stripe(lam(0x64803f),-8.34,-8.95,.62,.07,1,1,outer)
+for(let i=0;i<N;i+=2)if(open(i))block(bark,point(i,8.45,.5),.2,1.12,.22,path[i].yaw)
+
+// Vegetation. Birches stand in an avenue on the opening sector.
+const fir=treeMaterial(true,142),cedar=treeMaterial(true,118),birch=treeMaterial(false,76,'#e4e0d2'),oak=treeMaterial(false,97),lime=treeMaterial(false,62)
+function tree(mat,X,Z,height,yaw){
+ const y=high(X,Z);if(y<WATER+.7)return
+ for(const turn of [0,1.57])block(mat,V(X,y+height*.47,Z),height*.74,height,1,yaw+turn,0,0,sprig)
+}
+const avenue=i=>i>knot(2)-24&&i<knot(5)
+const clear=(i,side)=>side>0?i<52||i>N-14||abs(i-deckAt)<17||shed(i):i<12||i>N-24||abs(i-knot(30)-14)<24
+for(const side of [-1,1])for(let i=0;i<N;i++){
+ if(bridge(i-3)||bridge(i+3)||clear(i,side))continue
+ const yaw=path[i].yaw
+ if(avenue(i)){if(i%5===0){const p=point(i,side*12.1);tree(birch,p.x,p.z,12.5+random()*2,yaw)}if(side>0)continue}
+ if(i%2||random()>(side>0?.17:.86)||shed(i))continue
+ const p=point(i,side*(12.6+random()*7)),pick=random()
+ tree(pick<.3?fir:pick<.5?cedar:pick<.68?oak:pick<.86?birch:lime,p.x,p.z,8+random()*8,yaw+random())
+}
+for(let n=0,made=0;n<5200&&made<(touch?1150:1900);n++){
+ const X=random()*1280-620,Z=random()*1180-600,g=ground(X,Z)
+ if(g.inside?g.d<24||g.h<WATER+2.2||random()<.3:g.d<23||g.d>215||Math.hypot(X-camp.x,Z-camp.z)<40)continue
+ if(abs(X-point(deckAt).x)<62&&g.inside&&Z<-330)continue
+ const pick=random();tree(pick<.42?fir:pick<.72?cedar:pick<.86?oak:birch,X,Z,11+random()*9,random()*3);made++
+}
+// Walk out from the road to find the actual waterline.
+const shore=[]
+for(let i=0;i<N;i+=3){
+ if(bridge(i))continue
+ for(let r=13;r<120;r+=1.5){const p=point(i,r);if(high(p.x,p.z)<WATER+.05){shore.push({i,r,p:V(p.x,WATER,p.z)});break}}
+}
+const reed=new T.MeshBasicMaterial({alphaTest:.4,side:T.DoubleSide,color:night?0x536680:0xffffff,map:texture(256,256,(c,w,h)=>{
+ let id=91;const rand=()=>((id=id*16807%2147483647)/2147483647)
+ for(let k=0;k<64;k++){
+  const x=16+rand()*224,top=20+rand()*110,bend=(rand()-.5)*64
+  c.strokeStyle='hsl('+(66+rand()*30)+' 44% '+(24+rand()*27)+'%)';c.lineWidth=2.4+rand()*3
+  c.beginPath();c.moveTo(x,256);c.quadraticCurveTo(x,120,x+bend,top);c.stroke()
+  if(k%5===0){c.strokeStyle='#6a4426';c.lineWidth=8;c.beginPath();c.moveTo(x+bend*.9,top+18);c.lineTo(x+bend,top-8);c.stroke()}
+ }
+})})
+const boulder=new T.IcosahedronGeometry(1,1),pebble=lam(0x87908d)
+for(const {i,r,p} of shore){
+ if(i<46&&i>8)continue
+ for(let k=0;k<2;k++)if(random()<.6)block(reed,p.clone().add(V(random()*5-2.5,.75,random()*5-2.5)),3.2,2.4+random(),1,random()*3,0,0,sprig)
+ if(random()<.42){const a=.5+random()*1.5;block(pebble,p.clone().add(V(random()*4-2,.05,random()*4-2)),a*1.3,a*.75,a,random()*3,0,0,boulder)}
+}
+
+// Boathouse, jetty and moored boats beside the grid.
+const hullShape=new T.Shape();hullShape.moveTo(0,-2.4);hullShape.quadraticCurveTo(1.15,-1,.82,2);hullShape.lineTo(-.82,2);hullShape.quadraticCurveTo(-1.15,-1,0,-2.4)
+const hull=new T.ExtrudeGeometry(hullShape,{depth:.62,bevelEnabled:false}).rotateX(PI/2)
+const sailGeo=new T.BufferGeometry();sailGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,-1.5,0,0,1.6,0,6,-1.2],3));sailGeo.setIndex([0,1,2]);sailGeo.computeVertexNormals()
+const hulls=[lam(0xf2efe4),lam(0xd9663a),lam(0x2f7f88)],canvas=flat(night?0x9fb6d8:0xfffdf4)
+{
+ const a=path[pier],at=(x,y,z=0)=>point(pier,x,0).addScaledVector(a.f,z).setY(y)
+ for(const z of [0,26]){
+  block(wood,at(42,WATER+.9,z),44,.22,3.1,a.yaw)
+  for(let x=22;x<64;x+=5)for(const u of [-1.4,1.4])block(bark,at(x,WATER-.6,z+u),.3,4,.3,a.yaw)
+  for(let x=27;x<62;x+=8.5)for(const u of [-1,1]){
+   const k=Math.floor(random()*3);block(hulls[k],at(x,WATER+.52,z+u*3.3),1,1,1,a.yaw+(u>0?0:PI),0,0,hull)
+  }
+  if(night)for(const x of [30,46,62]){block(paper,at(x,WATER+2.7,z+1.4),.5,.62,.5,a.yaw);block(bark,at(x,WATER+1.7,z+1.4),.12,1.6,.12,a.yaw)}
+ }
+ const base=a.p.y
+ block(stone,at(17,base-1.4,-20),12,2.6,17,a.yaw)
+ block(wood,at(17,base+2,-20),10,4.2,15,a.yaw);block(paper,at(11.93,base+2.1,-20),.1,1.5,9,a.yaw)
+ for(const u of [-1,1])block(slate,at(17+u*2.9,base+5.15,-20),6.9,.35,17,a.yaw,0,-u*.46)
+ block(sign('霧 鏡 湖　ボ ー ト','#fff8e2','#24565b'),at(11.8,base+3.75,-20),.12,1.15,10,a.yaw)
+}
+for(let n=0,k=0;n<400&&k<9;n++){
+ const X=random()*820-400,Z=random()*460-170,g=ground(X,Z);if(!g.inside||g.h>WATER-6||Math.hypot(X-isle.x,Z-isle.z)<60)continue
+ const yaw=random()*6.28,p=V(X,WATER+.62,Z);block(hulls[k%3],p,1.5,1.2,1.5,yaw,0,0,hull)
+ block(bark,p.clone().setY(WATER+4.8),.14,9,.14);block(canvas,p.clone().setY(WATER+1.8),1.4,1.2,1.5,yaw,0,0,sailGeo);k++
+}
+
+// Island lighthouse: the one tall thing visible from every sector.
+{
+ const y=high(isle.x,isle.z)-.4,part=(geo,mat,h)=>mesh(scene,geo,mat,isle.x,y+h,isle.z)
+ const shell=lam(0xf6f3ea),glass=flat(night?0xfff2c4:0xd8f4f5);if(night)shell.emissive.set(0x2a3346)
+ part(new T.CylinderGeometry(5.6,6.4,2.2,28),stone,1.1);part(new T.CylinderGeometry(2.9,4.5,27,28),shell,15.6)
+ part(new T.CylinderGeometry(3.62,3.92,5,28),teal,14);part(new T.CylinderGeometry(4.5,3.7,1.1,28),slate,29.6)
+ part(new T.CylinderGeometry(2.1,2.1,3.6,20),glass,31.9);part(new T.ConeGeometry(3.1,3.2,28),teal,35.3)
+ for(let k=0;k<12;k++){const t=k*PI/6;block(slate,V(isle.x+cos(t)*4.3,y+30.8,isle.z+sin(t)*4.3),.12,1.4,.12)}
+ const hut=V(isle.x-10,high(isle.x-10,isle.z+6)+1.7,isle.z+6)
+ block(shell,hut,7,4,6,.4);block(paper,hut,7.1,1.1,2.4,.4);for(const u of [-1,1])block(teal,hut.clone().add(V(u*1.9*cos(.4),2.75,-u*1.9*sin(.4))),4.7,.3,7,.4,0,-u*.5)
+ for(let k=0;k<26;k++){const t=k*2.4,r=12+random()*14;tree(k%3?fir:birch,isle.x+cos(t)*r,isle.z+sin(t)*r*.8,6+random()*5,t)}
+ if(night){
+  sweep=new T.Group();sweep.position.set(isle.x,y+31.9,isle.z);scene.add(sweep)
+  const fade=texture(4,128,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#fff');g.addColorStop(.12,'#8a8a8a');g.addColorStop(1,'#000');c.fillStyle=g;c.fillRect(0,0,w,h)})
+  const ray=new T.ConeGeometry(17,330,24,1,true).translate(0,-165,0).rotateZ(PI/2)
+  const rayMat=new T.MeshBasicMaterial({map:fade,color:0xffe9b0,transparent:true,opacity:.2,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,fog:false})
+  for(const u of [0,PI])mesh(sweep,ray,rayMat).rotation.y=u
+  const flare=new T.Sprite(glowMat(0xffe3a0,.95));flare.scale.setScalar(34);sweep.add(flare)
+ }
+}
+
+// Arched bridge across the reed inlet.
+{
+ const span=[];for(let i=0;i<N;i++)if(bridge(i))span.push(i)
+ const from=span[0]-1,to=span.at(-1)+2,rise=i=>.9+11.5*sin(PI*clamp((i-from)/(to-from),0,1))
+ for(const side of [-1,1]){
+  stripe(cement,side*8.6,side*9.5,.12,0,1,1,i=>i>=from&&i<to);stripe(cement,side*9.5,side*9.5,-1.7,1.82,1,1,i=>i>=from&&i<to)
+  stripe(white,side*8.7,side*8.7,.98,.14,1,1,i=>i>=from&&i<to)
+  for(let i=from;i<to;i++){
+   beam(teal,point(i,side*9.2,rise(i)),point(i+1,side*9.2,rise(i+1)),.62,.8)
+   block(white,point(i,side*8.7,.5),.1,1,.12,path[i%N].yaw)
+   if((i-from)%3===0&&rise(i)>2)beam(white,point(i,side*9.2,.1),point(i,side*9.2,rise(i)),.15)
+   if(night&&i%2===0)block(pearl,point(i,side*9.2,rise(i)+.5),.22,.2,.22)
+  }
+ }
+ for(let i=from;i<=to;i+=9)block(stone,point(i,0,-7.2),15,11,2,path[i%N].yaw)
+}
+
+// Rock gallery: solid on the hill, open columns framing the lake.
+{
+ const keep=i=>shed(i)&&shed(i+1),lamp=glowMat(0xffd38a,.5)
+ stripe(cement,-9.2,-9.2,-.2,6.7,1,1,keep);stripe(cement,-10,10.3,6.45,0,1,1,keep)
+ stripe(stone,10.3,10.3,6.2,1.35,1,1,keep);stripe(lam(0x5f7f45),-27,10.3,12.4,-4.85,1,1,keep)
+ for(let i=shedFrom;i<=shedTo;i+=3){
+  block(cement,point(i,9.55,3.1),.95,6.7,1.15,path[i].yaw);block(cement,point(i,0,6.15),19.4,.62,.7,path[i].yaw)
+  if(i%2)block(light,point(i,-5.6,6.2),.4,.16,2.2,path[i].yaw)
+  if(i%2&&night)block(lamp,point(i,-5.6,5.9),5,4,1,path[i].yaw,0,0,plane)
+ }
+ for(const i of [shedFrom,shedTo]){
+  block(stone,point(i,0,7.45),22,2.7,1.5,path[i].yaw);block(stone,point(i,-10.4,3.2),2.4,7.4,2,path[i].yaw)
+  block(sign('岩　洞　門','#fff8e2','#33434c'),point(i,0,7.5).addScaledVector(path[i].f,i===shedFrom?-.82:.82),7.4,1.5,.06,path[i].yaw)
+ }
+}
+
+// Summit deck, camp and timber wayfinding.
+{
+ const yaw=path[deckAt].yaw,p=(x,y,z=0)=>point(deckAt,x,y).addScaledVector(path[deckAt].f,z)
+ block(wood,p(16.5,-.12),13,.3,30,yaw);for(const z of [-13,-4,4,13])for(const x of [12,22])block(bark,p(x,-6,z),.6,12,.6,yaw)
+ for(const y of [.55,1.05])block(wood,p(22.9,y),.16,.16,30,yaw)
+ for(let z=-15;z<=15;z+=3)block(bark,p(22.9,.5,z),.18,1.2,.18,yaw)
+ for(const z of [-7,7]){block(slate,p(21.6,.7,z),.16,1.4,.16,yaw);block(teal,p(21.6,1.55,z),.9,.36,.42,yaw)}
+ block(sign('霧 見 台　標 高 1 0 6 0 m','#fff8e2','#4a3322'),p(14,2.2,-14.5),7,1.2,.14,yaw);block(bark,p(14,.9,-14.6),.25,2.4,.2,yaw)
+}
+const tentGeo=new T.ConeGeometry(1,1,4).rotateY(PI/4),tents=[0xe8c77a,0xd98255,0x86b1a6].map(c=>{const m=lam(c);if(night)m.emissive.set(c).multiplyScalar(.5);return m})
+const warm=glowMat(0xff9a45,.55)
+for(let k=0;k<11;k++){
+ const t=k*2.4,r=9+k*2.2,X=camp.x+cos(t)*r,Z=camp.z+sin(t)*r,y=high(X,Z),w=2.7+random()
+ if(ground(X,Z).d<14)continue
+ block(tents[k%3],V(X,y+1.5,Z),w,3.2,w,t,0,0,tentGeo)
+ if(night)block(warm,V(X,y+1.5,Z),11,8,1,t,0,0,plane)
+}
+{const y=high(camp.x,camp.z);for(let k=0;k<5;k++)block(bark,V(camp.x,y+.35,camp.z),.3,.3,2,k*1.25,.3);block(paper,V(camp.x,y+.75,camp.z),.7,.8,.7,.6)
+ if(night)for(const t of [0,1.57])block(warm,V(camp.x,y+1.4,camp.z),17,12,1,t,0,0,plane)}
+for(const [text,k] of [['白 樺 並 木　↑',2],['灯 見 岬　↑',7],['霧 見 台　↗',13],['葦 の 入 江　↗',25],['キ ャ ン プ 場　↑',29]]){
+ const i=knot(k)-9,yaw=path[i].yaw
+ block(bark,point(i,-9.3,3.4),.42,7.4,.42,yaw);block(bark,point(i,-6.1,6.95),7,.34,.4,yaw)
+ block(sign(text,'#fff8e2','#4a3322'),point(i,-5.7,5.9),6.2,1.35,.16,yaw)
+}
+{
+ const p=(x,y)=>point(0,x,y),yaw=path[0].yaw
+ for(const u of [-1,1]){block(bark,p(u*9.6,4.2),1,8.6,1,yaw);block(stone,p(u*9.6,.5),1.7,1.3,1.7,yaw);beam(bark,p(u*9.6,5.2),p(u*6.4,7.6),.46)}
+ block(bark,p(0,7.75),22.5,.75,.8,yaw);block(bark,p(0,10.2),21,.6,.7,yaw)
+ block(sign('霧　鏡　湖','#fff8e2','#24565b'),p(0,9),11,1.75,.4,yaw)
+}
+// Dawn haze by day, drifting paper lanterns by night.
+const haze=new T.SpriteMaterial({map:haloTex,color:night?0x7fa3d6:0xffffff,transparent:true,opacity:night?.16:.4,depthWrite:false})
+shore.forEach(({p,i},k)=>{
+ if(k%15)return
+ const cloud=new T.Sprite(haze);cloud.position.copy(p).addScaledVector(path[i].r,34+random()*50);cloud.position.y=WATER+3.4
+ cloud.scale.set(110+random()*90,13+random()*8,1);scene.add(cloud)
+})
+if(night){
+ const wisp=glowMat(0xffa145,.62),trail=glowMat(0xffa950,.5)
+ for(let n=0,k=0;n<900&&k<120;n++){
+  const X=-440+random()**1.4*520,Z=-120+random()*420;if(high(X,Z)>WATER-1.2)continue
+  block(paper,V(X,WATER+.45,Z),.62,.8,.62,random()*2);block(wisp,V(X,WATER+.6,Z),5,4,1,path[20].yaw+PI/2,0,0,plane);k++
+ }
+ for(const {i,p} of shore)if(i%12===0)block(trail,p.clone().addScaledVector(path[i].r,15).setY(WATER+.08),4.5,40,1,path[i].yaw+PI/2,-PI/2,0,plane)
+}
 }else if(bay){
 if(night)red.emissive.set(0x9d1212)
 for(let u of [-1,1])for(let i of [24,84]){
@@ -4763,13 +5040,14 @@ if(night&&!tokyo){
  for(let i=0;i<N;i+=12){
   if(tube(i))continue
   for(let side of [-1,1]){
+   if(lake&&(side<0||shed(i)))continue
    const yaw=section(i).yaw
-   if(hakone){
+   if(alpine){
     block(dark,point(i,side*8.7,4),.13,8,.13,yaw)
     beam(dark,point(i,side*8.7,8),point(i,side*6.75,8.25),.13)
     block(light,point(i,side*6.75,8.25),.95,.18,.4,yaw)
    }
-   block(halo,point(i,side*(hakone?6.75:5.8),hakone?8.23:9),9,8,1,yaw,0,0,plane)
+   block(halo,point(i,side*(alpine?6.75:5.8),alpine?8.23:9),9,8,1,yaw,0,0,plane)
   }
  }
 }
@@ -4777,7 +5055,7 @@ if(night&&!tokyo){
 // reject whole hillsides, while each species keeps its original colour.
 const cells=new Map(),foliage=lam(0xffffff)
 for(let [mat,b] of batches){
- if(hakone&&b.items.length>90&&mat.isMeshLambertMaterial&&!mat.map){
+ if(alpine&&b.items.length>90&&mat.isMeshLambertMaterial&&!mat.map){
   for(const m of b.items){
    const e=m.elements,key=[b.geo.id,Math.floor(e[12]/320),Math.floor(e[14]/320)].join()
    if(!cells.has(key))cells.set(key,{geo:b.geo,list:[]})
@@ -5861,7 +6139,7 @@ function place(obj,s,x,slip=0,roll=0){
  let a=frame(s);obj.car.position.copy(a.p).addScaledVector(a.r,x);obj.car.rotation.set(Math.asin(a.f.y),a.yaw-slip,roll,'YXZ')
 }
 const map=$('map').getContext('2d'),line=new Path2D()
-function xy(p){return hakone?[250+p.x*.267,200+p.z*.267]:tokyo?[260+p.x*.264,200+p.z*.264]:[118+p.x*.50,178+p.z*.48]}
+function xy(p){return lake?[260+(p.x-21)*.352,200+(p.z+20)*.352]:hakone?[250+p.x*.267,200+p.z*.267]:tokyo?[260+p.x*.264,200+p.z*.264]:[118+p.x*.50,178+p.z*.48]}
 path.forEach(({p},i)=>i?line.lineTo(...xy(p)):line.moveTo(...xy(p)));line.closePath()
 function drawMap(){
  map.clearRect(0,0,520,400)
@@ -5888,7 +6166,7 @@ const fmt=t=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')
 try{best=Number(localStorage[recordKey])||0}catch{}
 function record(){$('best').textContent='BEST　'+(best?fmt(best):'--:--.--')}
 record()
-$('summary').textContent=(hakone?'小田原・箱根':tokyo?'C1 外回りモデル':'霧峰ベイサーキット')+'　/　'+(lengthM/1000).toFixed(2)+' km × 2周　/　6台'
+$('summary').textContent=(hakone?'小田原・箱根':lake?'霧鏡湖 一周':tokyo?'C1 外回りモデル':'霧峰ベイサーキット')+'　/　'+(lengthM/1000).toFixed(2)+' km × 2周　/　6台'
 $('mission').textContent=challenge+' 3回でニトロ満タン'
 let audio,engine,vol,skid,noiseGain,master,enabled=new URLSearchParams(location.search).get('sound')!=='off'
 function audioButton(){
@@ -6025,7 +6303,7 @@ function loadPersonal(){
 }
 $('practice').onclick=()=>{
  loadPersonal()
- $('soloTrack').textContent=[$(hakone?'hakone':bay?'bay':'tokyo').textContent,night?'夜':'昼',$(model).textContent,'2周'].join('　/　')
+ $('soloTrack').textContent=[$(courseId).textContent,night?'夜':'昼',$(model).textContent,'2周'].join('　/　')
  $('soloBest').textContent='BEST　'+(personal.time?fmt(personal.time):'--:--.--')
  $('soloHint').textContent=saveFailed?'保存できないため、記録はこの画面を離れると消えます。':personal.time?'水色のゴーストが自己ベストの走りを再現します。':'ライバルなしで2周。初完走後、自己ベストのゴーストが登場します。'
  const list=$('runs')
@@ -6195,7 +6473,7 @@ function state(next){
  else if(mode==='done'){
  let pb=!best||elapsed<best
  if(pb){best=elapsed;try{localStorage[recordKey]=best}catch{}record()}
- $('eyebrow').textContent=pb?'NEW BEST　/　自己ベスト更新':(hakone?'HAKONE':tokyo?'TOKYO':'BAY CITY')+'　/　RESULT'
+ $('eyebrow').textContent=pb?'NEW BEST　/　自己ベスト更新':courseTitle+'　/　RESULT'
  $('heading').innerHTML=rank+'<em>'+['','ST','ND','RD','TH','TH','TH'][rank]+'</em>'
  $('summary').textContent='タイム　'+fmt(elapsed)+'　/　ドリフト '+driftTime.toFixed(1)+'秒'
  $('summary').append(document.createElement('br'),challenge+'　'+goal+' / 3'+(goal===3?'　達成！':''))
@@ -6313,7 +6591,7 @@ function simulate(dt){
  const drag=load*(1.55+4.1*slideAngle*slideAngle)*speedFactor
  const acceleration=brake?-26:boost?(dashing?31:23):kick?max(10,drive+8):(throttle?drive:-4.6)-drag
  const top=classic?59.4:62
- v=clamp(v+dt*(acceleration-(hakone?9.81*a.f.y:0)),0,boost?(dashing?86:80):kick?max(top+12,v):max(top,v-9*dt))
+ v=clamp(v+dt*(acceleration-(alpine?9.81*a.f.y:0)),0,boost?(dashing?86:80):kick?max(top+12,v):max(top,v-9*dt))
  // Assisted front grip guides the line. Rear grip returns progressively on lift-off.
  let target=steer*(classic?11.65:10.9)*min(1,v/21)-outward
  if(!turn&&!drift)target-=x*.49*min(1,v/22)
@@ -6355,7 +6633,7 @@ function display(){
  $('lap').textContent=s<lengthM?1:2;$('time').textContent=fmt(max(0,elapsed))
  instruments();$('speed').textContent=Math.round(v*3.6);$('first').style.width=min(100,nitro*2)+'%';$('second').style.width=max(0,nitro*2-100)+'%'
  $('charge').textContent='NITRO　'+Math.floor(nitro/50)+' / 2'+(boost?'　'+(dashLeft||boostLeft).toFixed(1)+'s':'')
- $('district').textContent=hakone?landmarks.filter(l=>l[2]<=wrap(s)/unit).at(-1)[1]:tokyo?districts.filter(d=>d[0]<=wrap(s)/lengthM).at(-1)[1]:'KIRIMINE BAY'
+ $('district').textContent=alpine?landmarks.filter(l=>l[2]<=wrap(s)/unit).at(-1)[1]:tokyo?districts.filter(d=>d[0]<=wrap(s)/lengthM).at(-1)[1]:'KIRIMINE BAY'
  document.body.classList.toggle('boost',boost&&mode==='race')
  $('call').textContent=elapsed<0?Math.ceil(-elapsed):elapsed<.95?'GO!':''
  const bend=frame(s+max(28,v*1.35)).bend
@@ -6504,7 +6782,7 @@ function draw(dt,now){
  }
  if(player.open&&popUp<1){popUp=min(1,popUp+dt*1.5);player.open(smooth(popUp))}
  lighting(a,menu,now)
- routeLight(a);waterTime.value=now*.001
+ routeLight(a);waterTime.value=now*.001;if(sweep)sweep.rotation.y=-now*.00042
  for(const group of hills){
  const sphere=group.boundingSphere
  group.visible=sphere.center.distanceToSquared(camera.position)<(sphere.radius+(touch?690:930))**2
