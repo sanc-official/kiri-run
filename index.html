@@ -4037,7 +4037,7 @@ const courseTitle={hakone:'HAKONE',lake:'LAKE MUKYO',tokyo:'TOKYO',bay:'BAY CITY
 const period=new URLSearchParams(location.search).get('time')
 const night=period==='night'||(period!=='day'&&tokyo)
 const clockId=night?'night':'day'
-const recordKey={hakone:'kiriPass',lake:'kiriLake',tokyo:'kiriC1Night',bay:'kiriBay2'}[courseId]+(night===tokyo?'':'_'+clockId)
+const recordKey={hakone:'kiriPass',lake:'kiriLake2',tokyo:'kiriC1Night',bay:'kiriBay2'}[courseId]+(night===tokyo?'':'_'+clockId)
 function selectTrack(course,time){
  const url=new URL(location.href)
  url.searchParams.set('course',course);url.searchParams.set('car',model)
@@ -4152,26 +4152,57 @@ const mountainKnots=[
  [810,15,60],[805,22,252],[710,34,324],[580,47,321],[460,61,410],[310,76,446],[205,88,403],[81,105,468],[-57,119,491],[-155,137,408],[-276,155,399],[-431,175,449],[-555,187,390],[-613,190,284],
  [-589,181,172],[-664,164,87],[-746,149,32],[-761,146,-112],[-723,150,-247],[-637,163,-346],[-510,175,-351],[-417,179,-450],[-281,171,-472],[-200,160,-395],[-211,151,-284],[-120,140,-226],[-32,130,-289],[-33,119,-416],[49,107,-488],[169,96,-469],[254,87,-366],[198,79,-271],[92,70,-204],[101,62,-123],[193,56,-116],[340,46,-221],[445,40,-171],[539,33,-261],[663,28,-273],[758,22,-223],[810,18,-163]
 ]
-// Mukyo lake: an original clockwise loop, 3.9 km, water always on the right.
-const WATER=12,lakeKnots=[
- [-470,17,200],[-480,17,60],[-470,18,-70],[-500,20,-180],[-455,22,-280],[-350,24,-315],[-285,27,-395],[-190,31,-440],[-95,35,-405],[-55,38,-310],[-5,39,-225],[78,39,-210],[125,41,-285],[140,46,-390],[205,52,-470],[315,58,-495],[412,60,-440],[405,57,-345],
- [320,52,-300],[285,47,-230],[345,42,-172],[450,37,-165],[532,32,-95],[542,27,15],[502,23,120],[512,20,230],[440,18,330],[335,18,352],[245,19,305],[130,19,292],[20,20,340],[-60,20,430],[-170,19,455],[-265,18,395],[-345,17,400],[-430,17,335]
+// Mukyo lake: an original clockwise loop, 4.6 km, water always on the right.
+// Each corner is [x, height, z, radius]; radii are metres at the centre line.
+const WATER=12
+const lakeCorners=[
+ [-470,17,215,0],[-470,17,-15,42],[-522,18,-105,34],[-425,20,-190,30],[-472,23,-300,28],[-368,25,-362,26],[-308,28,-262,22],[-222,31,-330,30],[-236,34,-436,26],[-128,37,-452,28],
+ [-80,38,-195,24],[28,39,-185,23],[62,42,-300,26],[122,46,-345,26],[112,51,-448,25],[215,55,-494,55],[415,60,-470,22],[396,57,-382,22],[262,52,-378,20],[254,49,-300,20],[378,45,-290,23],[388,41,-206,25],
+ [508,34,-188,36],[542,28,45,34],[474,24,96,30],[524,21,200,30],[436,18,300,28],[424,18,396,25],[314,18,402,23],[282,19,300,23],[90,19,295,25],[66,20,402,25],[-50,20,412,23],[-80,19,320,23],[-188,19,320,26],[-220,18,432,26],[-340,17,442,28],[-384,17,350,24],[-470,17,366,30]
 ]
-const landmarks=lake?[[0,'ボート桟橋'],[2,'白樺並木'],[6,'沢口'],[9,'灯見岬'],[13,'霧見坂'],[15,'霧見台'],[18,'つづら下り'],[22,'岩洞門'],[24,'東の浜'],[27,'葦の入江'],[30,'キャンプ場'],[33,'水守の森']]:[[0,'小田原料金所'],[5,'ターンパイク'],[13,'大観山'],[16,'芦ノ湖'],[19,'元箱根'],[21,'国道1号'],[24,'小涌谷'],[28,'宮ノ下'],[31,'大平台'],[35,'塔ノ沢'],[36,'箱根湯本'],[37,'かまぼこ直線'],[39,'早川']]
+// Straights joined by true arcs, so every bend has a stated radius.
+function fillet(corners,step=8){
+ const n=corners.length,pts=[],marks=[]
+ const push=(x,y,z)=>pts.push([x,y,z])
+ let prev=null
+ for(let i=0;i<=n;i++){
+  const [x,y,z,r]=corners[i%n],a=corners[(i+n-1)%n],b=corners[(i+1)%n]
+  let ux=a[0]-x,uz=a[2]-z,wx=b[0]-x,wz=b[2]-z;const lu=Math.hypot(ux,uz),lw=Math.hypot(wx,wz);ux/=lu;uz/=lu;wx/=lw;wz/=lw
+  const inner=Math.acos(Math.min(1,Math.max(-1,ux*wx+uz*wz))),cut=r?r/Math.tan(inner/2):0
+  const from=[x+ux*cut,y,z+uz*cut],to=[x+wx*cut,y,z+wz*cut]
+  if(prev){const d=Math.hypot(from[0]-prev[0],from[2]-prev[2]),k=Math.max(1,Math.round(d/step));for(let j=1;j<(i===n?k:k+1);j++)push(prev[0]+(from[0]-prev[0])*j/k,prev[1]+(from[1]-prev[1])*j/k,prev[2]+(from[2]-prev[2])*j/k)}
+  else push(...from)
+  if(i===n)break
+  if(r){
+   const h=r/Math.sin(inner/2),m=Math.hypot(ux+wx,uz+wz),cx=x+(ux+wx)/m*h,cz=z+(uz+wz)/m*h
+   let t=Math.atan2(from[2]-cz,from[0]-cx),turn=Math.atan2(to[2]-cz,to[0]-cx)-t;turn=Math.atan2(Math.sin(turn),Math.cos(turn))
+   const k=Math.max(2,Math.round(Math.abs(turn)*r/step));for(let j=1;j<=k;j++)push(cx+r*Math.cos(t+turn*j/k),y,cz+r*Math.sin(t+turn*j/k))
+   marks.push({i,r,deg:Math.round(turn*57.3),cut,lw})
+  }else marks.push({i,r:0,deg:0,cut:0,lw})
+  prev=to
+ }
+ // Ease the gradient changes over about 50 m.
+ for(let pass=0;pass<9;pass++){const h=pts.map(p=>p[1]),c=h.length;pts.forEach((p,i)=>p[1]=(h[(i+c-1)%c]+h[i]*2+h[(i+1)%c])/4)}
+ return {pts,marks}
+}
+const lakeKnots=lake?fillet(lakeCorners).pts:[]
+// The lakeside road is 4.8 m narrower. point() pulls everything beyond the lanes inward.
+const slim=lake?2.4:0,wallX=7.14-slim
+const landmarks=lake?[[0,'ボート桟橋'],[1,'白樺並木'],[5,'沢口'],[9,'灯見岬'],[12,'霧見坂'],[15,'霧見台'],[16,'つづら下り'],[22,'岩洞門'],[24,'東の浜'],[28,'葦の入江'],[31,'キャンプ場'],[34,'水守の森']]:[[0,'小田原料金所'],[5,'ターンパイク'],[13,'大観山'],[16,'芦ノ湖'],[19,'元箱根'],[21,'国道1号'],[24,'小涌谷'],[28,'宮ノ下'],[31,'大平台'],[35,'塔ノ沢'],[36,'箱根湯本'],[37,'かまぼこ直線'],[39,'早川']]
 
 const route=new T.CatmullRomCurve3((hakone?mountainKnots:lake?lakeKnots:tokyo?[
  [-350,16,448],[-351,20,264],[-370,11,162],[-464,8,81],[-506,7,-18],[-461,9,-98],[-360,14,-171],[-345,10,-261],[-394,5,-353],[-364,7,-466],[-258,14,-537],[-167,20,-564],[-84,17,-627],[28,15,-629],[116,11,-579],[228,10,-580],[302,17,-529],[346,21,-446],[448,18,-411],[502,13,-322],[462,10,-243],[398,12,-179],[407,16,-79],[341,17,-4],[255,12,73],[203,10,188],[217,14,298],[276,17,386],[243,19,485],[158,16,543],[54,11,521],[-41,9,546],[-145,10,631],[-258,12,628],[-339,14,559]
 ]:[
  [0,10,240],[0,14,30],[0,11,-105],[45,9,-225],[180,5,-310],[335,4,-290],[405,5,-182],[345,8,-92],[226,15,-60],[196,20,40],[306,22,91],[465,12,75],[560,6,180],[523,5,287],[398,7,330],[253,12,287],[172,14,388],[83,10,411],[6,9,350]
 ]).map(p=>V(...p)),true)
-route.arcLengthDivisions=3000
+route.arcLengthDivisions=lake?6000:3000
 const lengthM=route.getLength(),N=Math.round(lengthM/3),unit=lengthM/N,wrap=s=>((s%lengthM)+lengthM)%lengthM
 const path=Array.from({length:N},(_,i)=>{
  let p=route.getPointAt(i/N),f=route.getTangentAt(i/N),r=V(-f.z,0,f.x).normalize()
  return {p,f,r,yaw:atan2(-f.x,-f.z)}
 })
 const section=i=>path[(i%N+N)%N]
-function point(i,x=0,y=0){let a=section(i);let p=a.p.clone().addScaledVector(a.r,x);p.y+=y;return p}
+function point(i,x=0,y=0){if(slim&&abs(x)>5)x-=Math.sign(x)*slim;let a=section(i);let p=a.p.clone().addScaledVector(a.r,x);p.y+=y;return p}
 function frame(s){
  let u=wrap(s)/unit,i=Math.floor(u),a=section(i),b=section(i+1),q=u-i
  let f=a.f.clone().lerp(b.f,q).normalize(),r=V(-f.z,0,f.x).normalize()
@@ -4179,13 +4210,13 @@ function frame(s){
 }
 // Distance lookup makes roadside features and sector HUD share the same positions.
 function knot(k){
- const [x,y,z]=(lake?lakeKnots:mountainKnots)[k];let closest=Infinity,index=0
+ const [x,y,z]=(lake?lakeCorners:mountainKnots)[k];let closest=Infinity,index=0
  for(let i=0;i<N;i++){let p=path[i].p,d=(p.x-x)**2+(p.z-z)**2;if(d<closest){closest=d;index=i}}
  return index
 }
 const inletAt=(x,z)=>((x-190)/82)**2+((z-345)/104)**2
 const bridge=i=>{if(!lake)return false;const {p}=section(i);return inletAt(p.x,p.z)<.93}
-const shedFrom=lake?knot(22)-8:0,shedTo=lake?knot(23)+22:0,shed=i=>lake&&i>=shedFrom&&i<=shedTo
+const shedFrom=lake?knot(22)+5:0,shedTo=lake?knot(23)-3:0,shed=i=>lake&&i>=shedFrom&&i<=shedTo
 let sweep=null
 // Batch repeated scenery into instanced meshes.
 const batches=new Map(),dummy=new T.Object3D()
@@ -4316,7 +4347,7 @@ for(let [n,t] of [.044,.202,.37,.53,.712,.91].entries()){
  if(q<score){score=q;index=k}
  }
  if(n===0)index=Math.round(110/unit)
- const offset=[0,-3.6,3.6,0,3.6,-3.6][n],half=2.85,count=6
+ const offset=[0,-3.6,3.6,0,3.6,-3.6][n]*(lake?.58:1),half=lake?2.05:2.85,count=6
  const vertices=[],uvs=[],faces=[]
  for(let j=0;j<=count;j++){
   for(let u of [-1,1])vertices.push(...point(index+j,offset+half*u,.058).toArray())
@@ -4427,7 +4458,8 @@ if(bay)for(let i of [0,Math.floor(N*.32),Math.floor(N*.434),Math.floor(N*.7)]){
  block(i===Math.floor(N*.434)?sign('BAY   TUNNEL','#fff','#116351'):i?brands[1]:brands[0],point(i,0,7.6),17.6,2.7,.5,yaw)
  block(light,point(i,0,6.18),16,.09,.28,yaw)
 }
-for(let i=0;i<32;i++)for(let j=0;j<3;j++)block((i+j)%2?white:dark,point(0,(i-15.5)*.48,.052).addScaledVector(path[0].f,-j*.48),.48,.025,.48,path[0].yaw,Math.asin(path[0].f.y))
+const tiles=lake?22:32
+for(let i=0;i<tiles;i++)for(let j=0;j<3;j++)block((i+j)%2?white:dark,path[0].p.clone().addScaledVector(path[0].r,(i-(tiles-1)/2)*.48).add(V(0,.052,0)).addScaledVector(path[0].f,-j*.48),.48,.025,.48,path[0].yaw,Math.asin(path[0].f.y))
 // Trees, canopy noise and terrain shading shared by the two mountain courses.
 function alpineKit(mist,windows){
 // Crossed branches give the verge depth without thousands of leaf meshes.
@@ -4645,7 +4677,7 @@ for(let u of [-1,1]){
 const {sprig,treeMaterial,canopy,terrainMat,mountainSurface}=alpineKit(10,false)
 landmarks.forEach(l=>l.push(knot(l[0])))
 const ease=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)}
-const camp=V(22,0,424),isle=V(45,0,62),deckAt=knot(15),pier=24
+const camp=V(8,0,458),isle=V(45,0,62),deckAt=knot(15)+26,pier=24
 const posts=path.filter((_,i)=>i%4===0).map((a,n)=>({...a,i:n*4,grade:a.f.y/Math.hypot(a.f.x,a.f.z),roof:ease(shedFrom-7,shedFrom+3,n*4)*(1-ease(shedTo-3,shedTo+7,n*4))}))
 function ground(X,Z){
  let near=Infinity,hit,sum=0,weight=0
@@ -4655,17 +4687,17 @@ function ground(X,Z){
  }
  const d=Math.sqrt(near),dx=X-hit.p.x,dz=Z-hit.p.z
  const inside=dx*hit.r.x+dz*hit.r.z>0
- const level=mix(hit.p.y+clamp(dx*hit.f.x+dz*hit.f.z,-8,8)*hit.grade,sum/weight,ease(16,70,d))
+ const level=mix(hit.p.y+clamp(dx*hit.f.x+dz*hit.f.z,-8,8)*hit.grade,sum/weight,ease(8,30,d))
  const grain=sin(X*.061+Z*.023)*1.6+sin(Z*.083-X*.031)*1.3
  let h
  if(inside){
-  h=max(WATER-7,level-.45-max(0,d-13)*.6+grain*ease(13,34,d))
+  h=max(WATER-7,level-.45-max(0,d-10.6)*.6+grain*ease(13,34,d))
   const r=Math.hypot(X-isle.x,(Z-isle.z)*1.25)
   h=max(h,WATER+6.5-max(0,r-11)*.33+grain*.35*ease(8,20,r))
  }else{
   const swell=44+27*sin(X*.0121-Z*.0087+.8)+13*sin(X*.029+1.1)+10*sin(Z*.034-X*.008)
   const flat=ease(30,74,Math.hypot(X-camp.x,Z-camp.z))
-  h=level-.3+flat*(ease(13,150,d)*swell+ease(140,430,d)*74+grain*ease(16,60,d))+hit.roof*12*ease(10,25,d)
+  h=level-.3+flat*(ease(10.6,150,d)*swell+ease(140,430,d)*74+grain*ease(16,60,d))+hit.roof*12*ease(10,25,d)
  }
  const e=inletAt(X,Z)
  if(e<1)h=min(h,mix(WATER-6,h,ease(.52,1,e)))
@@ -4733,11 +4765,11 @@ for(let i=0;i<N;i+=2)if(open(i))block(bark,point(i,8.45,.5),.2,1.12,.22,path[i].
 // Vegetation. Birches stand in an avenue on the opening sector.
 const fir=treeMaterial(true,142),cedar=treeMaterial(true,118),birch=treeMaterial(false,76,'#e4e0d2'),oak=treeMaterial(false,97),lime=treeMaterial(false,62)
 function tree(mat,X,Z,height,yaw){
- const y=high(X,Z);if(y<WATER+.7)return
+ const {h:y,d}=ground(X,Z);if(y<WATER+.7||d<9)return
  for(const turn of [0,1.57])block(mat,V(X,y+height*.47,Z),height*.74,height,1,yaw+turn,0,0,sprig)
 }
-const avenue=i=>i>knot(2)-24&&i<knot(5)
-const clear=(i,side)=>side>0?i<52||i>N-14||abs(i-deckAt)<17||shed(i):i<12||i>N-24||abs(i-knot(30)-14)<24
+const avenue=i=>i>knot(1)-34&&i<knot(5)-6
+const clear=(i,side)=>side>0?i<52||i>N-14||abs(i-deckAt)<17||shed(i):i<12||i>N-24||abs(i-knot(31)-19)<24
 for(const side of [-1,1])for(let i=0;i<N;i++){
  if(bridge(i-3)||bridge(i+3)||clear(i,side))continue
  const yaw=path[i].yaw
@@ -4749,7 +4781,7 @@ for(const side of [-1,1])for(let i=0;i<N;i++){
 for(let n=0,made=0;n<5200&&made<(touch?1150:1900);n++){
  const X=random()*1280-620,Z=random()*1180-600,g=ground(X,Z)
  if(g.inside?g.d<24||g.h<WATER+2.2||random()<.3:g.d<23||g.d>215||Math.hypot(X-camp.x,Z-camp.z)<40)continue
- if(abs(X-point(deckAt).x)<62&&g.inside&&Z<-330)continue
+ if(abs(X-point(deckAt).x)<52&&g.inside&&Z<-400)continue
  const pick=random();tree(pick<.42?fir:pick<.72?cedar:pick<.86?oak:birch,X,Z,11+random()*9,random()*3);made++
 }
 // Walk out from the road to find the actual waterline.
@@ -4836,7 +4868,7 @@ for(let n=0,k=0;n<400&&k<9;n++){
    if(night&&i%2===0)block(pearl,point(i,side*9.2,rise(i)+.5),.22,.2,.22)
   }
  }
- for(let i=from;i<=to;i+=9)block(stone,point(i,0,-7.2),15,11,2,path[i%N].yaw)
+ for(let i=from;i<=to;i+=9)block(stone,point(i,0,-7.2),11.4,11,2,path[i%N].yaw)
 }
 
 // Rock gallery: solid on the hill, open columns framing the lake.
@@ -4845,12 +4877,12 @@ for(let n=0,k=0;n<400&&k<9;n++){
  stripe(cement,-9.2,-9.2,-.2,6.7,1,1,keep);stripe(cement,-10,10.3,6.45,0,1,1,keep)
  stripe(stone,10.3,10.3,6.2,1.35,1,1,keep);stripe(lam(0x5f7f45),-27,10.3,12.4,-4.85,1,1,keep)
  for(let i=shedFrom;i<=shedTo;i+=3){
-  block(cement,point(i,9.55,3.1),.95,6.7,1.15,path[i].yaw);block(cement,point(i,0,6.15),19.4,.62,.7,path[i].yaw)
+  block(cement,point(i,9.55,3.1),.95,6.7,1.15,path[i].yaw);block(cement,point(i,0,6.15),14.6,.62,.7,path[i].yaw)
   if(i%2)block(light,point(i,-5.6,6.2),.4,.16,2.2,path[i].yaw)
   if(i%2&&night)block(lamp,point(i,-5.6,5.9),5,4,1,path[i].yaw,0,0,plane)
  }
  for(const i of [shedFrom,shedTo]){
-  block(stone,point(i,0,7.45),22,2.7,1.5,path[i].yaw);block(stone,point(i,-10.4,3.2),2.4,7.4,2,path[i].yaw)
+  block(stone,point(i,0,7.45),17.4,2.7,1.5,path[i].yaw);block(stone,point(i,-10.4,3.2),2.4,7.4,2,path[i].yaw)
   block(sign('岩　洞　門','#fff8e2','#33434c'),point(i,0,7.5).addScaledVector(path[i].f,i===shedFrom?-.82:.82),7.4,1.5,.06,path[i].yaw)
  }
 }
@@ -4874,15 +4906,15 @@ for(let k=0;k<11;k++){
 }
 {const y=high(camp.x,camp.z);for(let k=0;k<5;k++)block(bark,V(camp.x,y+.35,camp.z),.3,.3,2,k*1.25,.3);block(paper,V(camp.x,y+.75,camp.z),.7,.8,.7,.6)
  if(night)for(const t of [0,1.57])block(warm,V(camp.x,y+1.4,camp.z),17,12,1,t,0,0,plane)}
-for(const [text,k] of [['白 樺 並 木　↑',2],['灯 見 岬　↑',7],['霧 見 台　↗',13],['葦 の 入 江　↗',25],['キ ャ ン プ 場　↑',29]]){
- const i=knot(k)-9,yaw=path[i].yaw
+for(const [text,k] of [['白 樺 並 木　↑',1],['灯 見 岬　↑',9],['霧 見 台　↗',14],['葦 の 入 江　↗',28],['キ ャ ン プ 場　↑',31]]){
+ const i=knot(k)-12,yaw=path[i].yaw
  block(bark,point(i,-9.3,3.4),.42,7.4,.42,yaw);block(bark,point(i,-6.1,6.95),7,.34,.4,yaw)
  block(sign(text,'#fff8e2','#4a3322'),point(i,-5.7,5.9),6.2,1.35,.16,yaw)
 }
 {
  const p=(x,y)=>point(0,x,y),yaw=path[0].yaw
  for(const u of [-1,1]){block(bark,p(u*9.6,4.2),1,8.6,1,yaw);block(stone,p(u*9.6,.5),1.7,1.3,1.7,yaw);beam(bark,p(u*9.6,5.2),p(u*6.4,7.6),.46)}
- block(bark,p(0,7.75),22.5,.75,.8,yaw);block(bark,p(0,10.2),21,.6,.7,yaw)
+ block(bark,p(0,7.75),17.7,.75,.8,yaw);block(bark,p(0,10.2),16.4,.6,.7,yaw)
  block(sign('霧　鏡　湖','#fff8e2','#24565b'),p(0,9),11,1.75,.4,yaw)
 }
 // Dawn haze by day, drifting paper lanterns by night.
@@ -6401,7 +6433,7 @@ function reset(){
  pads.forEach(p=>p.lap=-1)
  if(solo)resetSolo()
  rank=6;nitro=100;boost=false;boostLeft=0
- bots.forEach((b,i)=>{b.s=9+i*9;b.x=(i%2?1:-1)*3;b.v=0;b.car.visible=true;place(b,b.s,b.x)})
+ bots.forEach((b,i)=>{b.s=9+i*9;b.x=(i%2?1:-1)*(lake?2.1:3);b.v=0;b.car.visible=true;place(b,b.s,b.x)})
 }
 reset()
 // Soft rolling puffs, born at rear tyre contact. Fade by distance behind the camera.
@@ -6528,6 +6560,9 @@ function fireNitro(){
  nitro-=50
  boostLeft+=2.4
 }
+// Tight lakeside bends push harder, so braking or a drift is worth the effort.
+// pull: outward push, scrape: speed kept after a wall, pace/lift: rival speed and bend easing.
+const feel=lake?{pull:25,scrape:.5,pace:43,lift:22,weave:2.3}:{pull:13,scrape:.76,pace:51,lift:16,weave:3.9}
 function simulate(dt){
  elapsed+=dt
  if(mode==='count'){if(elapsed>=0)state('race');else return}
@@ -6557,7 +6592,7 @@ function simulate(dt){
  const curveLoad=clamp(abs(a.bend)*v*v/27,0,1.25)
  const slideLoad=drift?clamp(.38+curveLoad*.26+.21*speedFactor+.17*transfer+(classic?.07:0),0,1):0
  grip=mix(grip,1-slideLoad*.72,1-exp(-dt*(drift?6.6:counter?10:6)))
- const outward=clamp(a.bend*v*v*.275,-13,13)
+ const outward=clamp(a.bend*v*v*.275,-feel.pull,feel.pull)
  const inward=drift&&drift*a.bend>.003
  const travel=atan2(lateral,max(10,v))
  const yawDemand=drift?drift*(.12+.43*slideLoad+.087*steer*drift):steer*.068*min(1,v/20)
@@ -6577,7 +6612,7 @@ function simulate(dt){
  if(contact||brake){release=0;push=0;arc=0}
  if(release>0){
   release=max(0,release-dt)
-  if(!drift&&grip>.73&&slideAngle<.18&&throttle&&abs(x)<6.94){
+  if(!drift&&grip>.73&&slideAngle<.18&&throttle&&abs(x)<wallX-.2){
    push=.58+.68*reserve;release=0;launchSpeed=v;exits++;if(night)award()
   }
  }
@@ -6603,20 +6638,20 @@ function simulate(dt){
  bodyRoll=mix(bodyRoll,clamp(.004*(outward+steer*4),-.071,.071),1-exp(-dt*6))
  pitch=mix(pitch,clamp(acceleration*.00165,-.043,.025),1-exp(-dt*7))
  x+=lateral*dt
- if(abs(x)>7.14){
- x=Math.sign(x)*7.1;lateral=-Math.sign(x)*2.4
- if(!contact){v*=.76;contact=.5;drift=0}
+ if(abs(x)>wallX){
+ x=Math.sign(x)*(wallX-.04);lateral=-Math.sign(x)*2.4
+ if(!contact){v*=feel.scrape;contact=.5;drift=0}
  }
  s+=dt*Math.sqrt(max(0,v*v-min(lateral*lateral,v*v*.25)))
  rank=1
  bots.forEach((b,i)=>{
- let bend=abs(frame(b.s+24).bend),goal=51+i*3.5-min(16,bend*780)
+ let bend=abs(frame(b.s+24).bend),goal=feel.pace+i*3.5-min(feel.lift,bend*780)
  b.v+=clamp(goal-b.v,-16*dt,(11+i*.57)*dt);b.s+=b.v*dt
- b.x=mix(b.x,3.9*sin(b.s*.009+i*2.12),1-exp(-dt*1.5))
+ b.x=mix(b.x,feel.weave*sin(b.s*.009+i*2.12),1-exp(-dt*1.5))
  let gap=wrap(b.s-s+lengthM/2)-lengthM/2
  if(abs(gap)<4.3&&abs(b.x-x)<2.04){
  let dir=b.x>x?-1:1
- if(abs(x+dir*.25)<7.12)x+=dir*.25;else b.x-=dir*.6
+ if(abs(x+dir*.25)<wallX-.02)x+=dir*.25;else b.x-=dir*.6
  if(!contact&&gap>0){v*=.91;contact=.25}
  }
  if(b.s>s)rank++
@@ -6774,7 +6809,7 @@ function draw(dt,now){
  camera.position.y+=hood?1.15:far?4.9:touch?3.58:3.05
  const backFrame=frame(s-back)
  let offset=camera.position.clone().sub(backFrame.p).dot(backFrame.r)
- camera.position.addScaledVector(backFrame.r,clamp(offset,-7.75,7.75)-offset)
+ camera.position.addScaledVector(backFrame.r,clamp(offset,slim-7.75,7.75-slim)-offset)
  let dest=focus.p.clone().addScaledVector(focus.r,x*.87+slip*1.8);dest.y+=hood?.63:portrait?1.45:touch?.44:1.22
  camera.lookAt(dest);camera.rotateZ(-steer*.024*min(v/25,1))
  camera.fov=touch?(portrait?73:65):mix(camera.fov,(portrait?70:58)+v*.139+(boost?6:push>0&&heldThrottle()?3.5:0),1-exp(-dt*5))
