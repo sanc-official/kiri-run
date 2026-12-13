@@ -122,6 +122,24 @@ h1{font-size:min(11.5vw,13vh);margin:1.5vh 0 2vh}
 @media(max-width:850px),(max-height:540px){#gear{font-size:16px;margin-left:5px;vertical-align:3px}#gauge{min-width:144px}#revBar{height:4px}}
 @media(max-width:500px){#gear{display:none}#gauge{min-width:120px}}
 #mirror{z-index:5}
+#practice{border:1px solid var(--lime);color:var(--lime)}
+#practice:hover,#practice:focus-visible{background:var(--lime);color:var(--navy)}
+#actions button{white-space:nowrap}
+@media(max-width:420px){#actions{gap:5px}#actions button{padding:11px 7px;font-size:12px;letter-spacing:0}}
+@media(max-width:350px){#actions button{padding:10px 5px;font-size:11px}}
+#soloPanel{width:min(92vw,410px);max-height:92vh;padding:20px;border:1px solid #536686;border-top:4px solid var(--lime);background:#09152bf7;color:white;border-radius:6px}
+#soloPanel,#soloPanel *{touch-action:pan-y}
+#soloPanel::backdrop{background:#020817b8}
+#soloPanel h2{margin:0;font-size:21px}
+#soloPanel p{font-size:12px;color:#c1d0e7;line-height:1.6}
+#soloBest{display:block;font:italic bold 24px monospace;color:#70ecff}
+#runs{max-height:28vh;overflow:auto;margin:8px 0 16px;padding:0;font-size:13px;font-variant-numeric:tabular-nums}
+#runs li{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid #ffffff25}
+#soloPanel form{display:flex;gap:8px}
+#soloGo{flex:1;background:var(--lime);color:var(--navy)}
+#soloClose{border:1px solid #8296bb}
+.solo #rank{color:#70ecff;font:italic bold 16px monospace;border-color:currentColor;padding:10px}
+@media(max-width:850px),(max-height:540px){.solo #rank{font-size:11px;padding:6px 4px}}
 </style></head><body>
 <canvas id="view" aria-label="3Dレース"></canvas><div id="veil"></div>
 <header><b id="brand"><em>///</em> KIRI MOTOR CLUB</b><button id="auto" hidden>自動加速 ON</button><button id="audioBtn">♪ ON</button><button id="cam">視点切替</button><button id="pause" hidden>Ⅱ 停止</button></header>
@@ -129,7 +147,15 @@ h1{font-size:min(11.5vw,13vh);margin:1.5vh 0 2vh}
 <nav id="courses" aria-label="コース選択"><button id="hakone">箱根峠</button><button id="tokyo"><i>C1</i>首都環状</button><button id="bay"><i>BAY</i>霧峰湾岸</button></nav><div id="summary">霧峰ベイサーキット</div>
 <nav id="period" aria-label="時間帯"><button id="day">☀ 昼</button><button id="night">☾ 夜</button><span id="mission"></span></nav>
 <nav id="cars"  aria-label="車種選択"><button id="ae86"><i></i>ハチロク</button><button id="kr"><i></i>K16</button><button id="gt"><i></i>GT-01</button></nav><div id="tune"></div>
-<div id="actions"><button id="start">レース開始　▶</button><button id="rotate">↻ 車を回す</button><button id="again" hidden>やり直す</button><button id="garage" hidden>車種選択</button></div></main>
+<div id="actions"><button id="start">レース開始　▶</button><button id="practice">ひとり練習</button><button id="rotate">↻ 車を回す</button><button id="again" hidden>やり直す</button><button id="garage" hidden>車種選択</button></div></main>
+<dialog id="soloPanel" aria-labelledby="soloTitle">
+<h2 id="soloTitle">ひとり練習</h2>
+<p id="soloTrack"></p><strong id="soloBest"></strong>
+<p id="soloHint"></p>
+<b>タイム履歴</b><p>このブラウザに保存 ・ 直近50件</p>
+<ul id="runs"></ul>
+<form method="dialog"><button id="soloClose">戻る</button><button type="button" id="soloGo">練習開始　▶</button></form>
+</dialog>
 <footer id="foot"><span id="help">↑ 加速　↓ 減速　← → ステア　SPACE ドリフト → READY で離す　SHIFT ニトロ × 2　C 視点</span><em id="best"></em></footer>
 <div id="hud" hidden><button id="mirror" aria-pressed="true" title="バックミラー切替 (M)" aria-label="バックミラー切替" hidden></button>
 <div id="rank"><small>POSITION</small><strong id="pos">6</strong>/ 6</div>
@@ -4038,7 +4064,7 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.12,2600)
 let renderer
 try{renderer=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'})}
 catch(e){$('heading').textContent='WebGL 2';$('summary').textContent='ブラウザのハードウェアアクセラレーションを有効にしてください';$('actions').hidden=true;throw e}
-scene.fog=new T.FogExp2(night?0x101831:hakone?0xb4cbdf:0xbaccdf,night?.002:hakone?.0011:.00165)
+scene.fog=new T.FogExp2(night?(hakone?0x242c50:0x171d3c):hakone?0xb4cbdf:0xbaccdf,night?(hakone?.00158:.00187):hakone?.0011:.00165)
 scene.add(new T.HemisphereLight(night?0xa9c5ff:0xe1efff,night?0x7060ae:0xa9b7d4,night?1.04:1.46))
 const sun=new T.DirectionalLight(night?0xb5d8ff:0xffe2bc,night?1.34:2.75);sun.position.set(150,190,-160);scene.add(sun)
 function texture(w,h,paint){
@@ -4226,6 +4252,7 @@ if(night)pavement.onBeforeCompile=shader=>{
  float along=dot(delta,direction);
  float across=abs(dot(delta,vec3(-direction.z,0.,direction.x)));
  float beam = smoothstep(1.,4.,along)*(1.-smoothstep(8.,38.,along))*(1.-smoothstep(.8,2.+max(0.,along)*.24,across));
+ // Broken reflections stretch along the wheel tracks between lamp posts.
  float grain=texture2D(map,vMapUv).r*10.;
  float u=abs(vMapUv.x-.5);
  float fine=texture2D(map,vMapUv*vec2(5.,3.)).r;
@@ -4233,7 +4260,11 @@ if(night)pavement.onBeforeCompile=shader=>{
  float reflection=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.)*.028;
  u+=.13*(fine-.08);
  grain*=.64+4.8*fine;
- float streak=exp(-abs(u-.33)*27.)*(.024+.31*glow);
+ float ripple=texture2D(map,vMapUv*vec2(2.,17.)).r;
+ float wet=smoothstep(.045,.155,ripple)*(.38+fine*6.);
+ float streak=exp(-abs(u-.35+ripple*.17)*26.)*(.019+.43*glow)*(.5+wet);
+ float edgeLight=exp(-abs(u-.43)*64.)*wet;
+ outgoingLight+=vec3(.09,.23,.42)*edgeLight+vec3(.045,.083,.15)*wet*reflection*32.;
  float trail=exp(-abs(across-.78)*2.9)*smoothstep(1.,2.2,-along)*(1.-smoothstep(2.2,7.,-along));
  outgoingLight=outgoingLight*.60+vec3(.25,.43,.77)*reflection+grain*(vec3(1.,.49,.14)*(glow*.064+streak)+vec3(.23,.31,.39)*beam+mix(vec3(.71,.01,.02),vec3(.015,.7,1.),thrust)*trail);
  #include <opaque_fragment>`)
@@ -4311,6 +4342,14 @@ const brands=[sign('///  KIRI   RUN','#d9ff33','#0a1831'),sign('VECTOR   GT','#f
 const chevs=[sign('❮  ❮  ❮  ❮','#edff44','#101734'),sign('❯  ❯  ❯  ❯','#edff44','#101734')]
 const districts=[[0,'一ノ橋','Ichinohashi'],[.104,'谷町','Tanimachi'],[.19,'三宅坂','Miyakezaka'],[.31,'竹橋','Takebashi'],[.388,'神田橋','Kandabashi'],[.486,'江戸橋','Edobashi'],[.58,'京橋','Kyobashi'],[.674,'汐留','Shiodome'],[.772,'浜崎橋','Hamazakibashi'],[.89,'芝公園','Shibakoen']]
 const tube=i=>hakone?false:tokyo?(i>N*.09&&i<N*.148)||(i>N*.216&&i<N*.258)||(i>N*.677&&i<N*.726):i>N*.436&&i<N*.522
+const ice=flat(night?0x91eaff:0xe8f5ff),ruby=flat(night?0xff4937:0xd82719)
+const railSteel=lam(0x556479)
+const flag=new T.MeshBasicMaterial({side:T.DoubleSide,map:texture(128,512,(c,w,h)=>{
+ c.fillStyle='#101c35';c.fillRect(0,0,w,h)
+ c.fillStyle='#d9ff33';c.fillRect(0,0,10,h)
+ for(let j=0;j<3;j++){c.beginPath();c.moveTo(24,60+j*28);c.lineTo(112,24+j*28);c.lineTo(112,41+j*28);c.lineTo(24,77+j*28);c.fill()}
+ c.translate(43,485);c.rotate(-PI/2);c.font='italic 1000 76px Arial';c.fillStyle='white';c.fillText('KIRI RUN',0,50,340)
+})})
 for(let side of [-1,1]){
  let a=x=>x*side
  stripe(white,a(7.42),a(7.61),.025);if(bay){stripe(red,a(7.8),a(8.5),.025);stripe(white,a(7.8),a(8.5),.035,0,2,1)}else stripe(gold,a(8.15),a(8.21),.033)
@@ -4318,7 +4357,24 @@ for(let side of [-1,1]){
  stripe(white,a(8.55),a(8.55),1,.11)}
  for(let i=0;i<N;i++){
  let yaw=path[i].yaw,p=(x,y)=>point(i,a(x),y),bend=section(i+4).f.clone().sub(section(i-4).f).dot(path[i].r)
- if(i%3===0)block(gold,p(8.49,hakone?.69:.83),.08,.14,.47,yaw)
+ if(i%3===0){
+  const outer=bend*side<-.08
+  block(outer?ruby:ice,p(hakone?8.29:8.49,hakone?.67:.83),.12,.18,.51,yaw)
+  if(outer||i%9===0){
+   block(railSteel,p(8.68,1.06),.14,.94,.16,yaw)
+   block(outer?ruby:light,p(8.68,1.49),.18,.25,.19,yaw)
+  }
+ }
+ if(i%6===0&&(i<43||i>N-27)&&!tube(i)){
+  block(railSteel,p(9.31,2.75),.085,5.5,.085,yaw)
+  block(flag,p(9.95,3.45),1.34,4.1,.045,yaw-side*.32)
+ }
+ if(tube(i)&&i%3===0){
+  block(railSteel,p(8.58,4.1),.22,5.55,.28,yaw)
+  block(railSteel,p(4.29,6.74),8.6,.2,.28,yaw)
+  block(ice,p(8.43,3.8),.12,3.95,.18,yaw)
+  block(ice,p(7.14,6.57),2.7,.12,.17,yaw)
+ }
  if(tube(i)){
  block(dark,p(9.5,3.5),1.5,7,4.5,yaw);block(dark,p(4.5,7.3),10,1,4.6,yaw)
  block(light,p(5.5,6.7),.32,.15,2.7,yaw);block(gold,p(8.68,2),.16,.19,3.8,yaw)
@@ -4341,7 +4397,10 @@ for(let side of [-1,1]){
  let cable=i=>point(i,a(9.5),i<24?2+i*2:i>84?50-(i-84)*2:10+40*((i-54)/30)**2)
  for(let i=0;i<107;i++){
  beam(red,cable(i),cable(i+1),.43)
- if(i%2===0&&night)block(light,cable(i),.65,.68,.68)
+ if(night){
+  if(i%2===0)block(light,cable(i),.65,.68,.68)
+  beam(ice,point(i,a(8.6),1.25),point(i+1,a(8.6),1.25),.13)
+ }
  if(i%3===0)beam(red,cable(i),point(i,a(9.5),0),.125)
  }
 }
@@ -4405,7 +4464,11 @@ for(let side of [-1,1]){
  stripe(lam(0x768236),a(8.4),a(15),-.09,-.48)
  stripe(lam(0x446b39),a(15),a(24),-.57,-4.8)
  stripe(lam(0x305d45),a(24),a(31),-5.37,-238)
- stripe(white,a(8.35),a(8.35),.52,.23)
+ stripe(railSteel,a(8.38),a(8.38),.29,.5)
+ stripe(white,a(8.32),a(8.32),.33,.13)
+ stripe(white,a(8.32),a(8.32),.54,.21)
+ stripe(cement,a(8.32),a(8.48),.79)
+ stripe(dark,a(7.75),a(8.3),.016)
  for(let i=0;i<N;i+=2){
   let p=(x,y)=>point(i,side*x,y),yaw=path[i].yaw
   block(cement,p(8.41,.41),.16,.82,.19,yaw)
@@ -4447,7 +4510,13 @@ terrainMat.onBeforeCompile=shader=>{
  vec2 uvHill=p*.00018;
  float n=.5*texture2D(canopy,uvHill).r+.31*texture2D(canopy,uvHill*3.8).r+.19*texture2D(canopy,uvHill*11.).r;
 
- outgoingLight*=.48+.84*n;
+ float micro=texture2D(canopy,p*.003).r;
+ outgoingLight*=(.39+.93*n)*(.68+.59*micro);
+ ${night?`
+ float mist=1.-smoothstep(70.,310.,ridge.y);
+ outgoingLight=outgoingLight*vec3(.52,.62,.84)+vec3(.023,.04,.091)*mist;
+ float windowLight=step(.935,texture2D(canopy,p*.0018).r)*smoothstep(.58,.72,n);
+ outgoingLight+=vec3(1.,.54,.16)*windowLight*mist;`:''}
  outgoingLight+=vec3(.036,.032,.014)*smoothstep(.58,.82,n);
  #include <opaque_fragment>`)
 }
@@ -4504,6 +4573,22 @@ function torii(i){
  block(vermilion,p(0,11),1.3,3.5,.69,path[i].yaw)
 }
 torii(knot(17))
+// Stone lanterns mark the shrine approach and the village.
+const paper=flat(night?0xffb454:0xffedc1)
+const lanternGlow=new T.MeshBasicMaterial({map:haloTex,color:0xff712a,transparent:true,opacity:.88,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})
+const lanternPlane=new T.PlaneGeometry()
+for(const side of [-1,1]){
+ for(let i=0;i<N;i+=4){
+  if(abs(i-knot(17))>30&&(i<town||i>=N-34))continue
+  const p=y=>point(i,side*9.7,y),yaw=section(i).yaw
+  block(slate,p(.78),.37,1.56,.37,yaw)
+  block(slate,p(1.53),.87,.18,.87,yaw)
+  block(paper,p(1.97),.61,.76,.61,yaw)
+  block(slate,p(2.42),1.02,.18,1.02,yaw)
+  block(slate,p(2.61),.49,.23,.49,yaw)
+  if(night)block(lanternGlow,p(1.97).addScaledVector(section(i).f,-.42),5,5,1,yaw,0,0,lanternPlane)
+ }
+}
 const stop=sign('小 田 原　／　箱 根','#fff','#155f60')
 const boards=[sign('大 観 山　↑','#fff','#1957a2'),sign('芦 ノ 湖　↑','#fff','#1957a2'),sign('小 涌 谷　↑','#fff','#1957a2'),sign('大 平 台　↶','#fff','#1957a2'),sign('箱 根 湯 本　↑','#fff','#1957a2')]
 for(let [n,k] of [11,15,23,31,36].entries()){
@@ -4567,7 +4652,14 @@ function tower(x,z){
  block(towers[Math.floor(random()*5)],V(x,height/2-7,z),width,height,width)
  block(cement,V(x,height-6,z),width+1,2,width+1)
  block(dark,V(x,height-3,z),width*.61,6,width*.61)
- if(height>100)block(white,V(x,height+8,z),.7,24,.7)
+ if(height>100){
+  block(white,V(x,height+8,z),.7,24,.7)
+  block(ruby,V(x,height+20,z),1.5,1.5,1.5)
+ }
+ if(night){
+  block(height>80?ice:gold,V(x,height-7.2,z),width+.6,.55,width+.6)
+  block(ice,V(x,base+.78,z),width+26.8,.18,width+26.8)
+ }
 }
 for(let i=0;i<34;i++){
  tower(-65-random()*130,i*33-520);tower(i*32-210,-385-random()*95);tower(625+random()*100,i*32-420)
@@ -5667,7 +5759,8 @@ for(let k of Object.keys(garage))$(k).onclick=()=>{
  try{localStorage.kiriCar=k;const u=new URL(location.href);u.searchParams.set('car',k);history.replaceState(null,'',u)}catch{}
 }
 
-const bots=field([0x1674ff,0xffce17,0xffffff,0x9832ed,0x25e6c2])
+const rivals=field([0x1674ff,0xffce17,0xffffff,0x9832ed,0x25e6c2])
+let bots=rivals
 // Combine fixed car parts by material once. Wheels keep their own axes,
 // transparent lenses and boost sprites retain individual draw ordering.
 function packParts(group){
@@ -5782,6 +5875,9 @@ function drawMap(){
  for(let bot of bots){
  let [x,y]=xy(frame(bot.s).p);map.beginPath();map.arc(x,y,9,0,PI*2);map.fillStyle='#ff633a';map.fill();map.strokeStyle='#152341';map.lineWidth=3;map.stroke()
  }
+ if(ghostS!=null){
+  map.beginPath();map.arc(...xy(frame(ghostS).p),24,0,PI*2);map.strokeStyle='#70ecff';map.lineWidth=7;map.stroke()
+ }
  let a=frame(s);map.save();map.translate(...xy(a.p));map.rotate(atan2(a.f.x,-a.f.z))
  map.beginPath();map.moveTo(0,-25);map.lineTo(17,18);map.lineTo(0,11);map.lineTo(-17,18);map.closePath()
  map.strokeStyle='#061730';map.lineWidth=8;map.stroke();map.fillStyle='#dbff17';map.fill();map.restore()
@@ -5832,9 +5928,51 @@ function instruments(){
  $('gear').classList.toggle('shift',rpm>.94)
 }
 
+// One exhaust voice per rival. Use track distance so adjacent switchbacks
+// don't sound like a car on the player's bumper.
+function exhaustVoice(index){
+ const motor=audio.createOscillator(),bass=audio.createOscillator()
+ const filter=audio.createBiquadFilter(),level=audio.createGain()
+ const pan=audio.createStereoPanner?.()
+ motor.type='sawtooth';bass.type='triangle'
+ bass.detune.value=7+index*2
+ filter.Q.value=.65;level.gain.value=0
+ motor.connect(filter);bass.connect(filter);filter.connect(level)
+ if(pan)level.connect(pan).connect(master)
+ else level.connect(master)
+ motor.start();bass.start()
+ return {motor,bass,filter,level,pan}
+}
+function trafficSound(on,now){
+ rivals.forEach((b,i)=>{
+  const gap=wrap(b.s-s+lengthM/2)-lengthM/2,side=b.x-x
+  const distance=Math.hypot(gap,side)
+  const near=on&&!solo?max(0,1-distance/85):0
+  if(!near&&!b.voice)return
+  if(!b.voice)b.voice=exhaustVoice(i)
+  const {motor,bass,filter,level,pan}=b.voice
+  if(!near){
+   if(b.audible)level.gain.setTargetAtTime(0,now,.025)
+   b.audible=false;return
+  }
+  b.audible=true
+  const closing=(v-b.v)*gap/max(2,distance)
+  const doppler=343/(343-clamp(closing,-75,75))
+  const gear=ratiosGT.find(limit=>limit>b.v)||78
+  const hz=(38+3*i+(108+4*i)*b.v/gear)*doppler
+  const proximity=near*near/(1+distance*.063)
+  const volume=(.038+.008*clamp(closing/18,0,1))*proximity
+  motor.frequency.setTargetAtTime(hz,now,.028)
+  bass.frequency.setTargetAtTime(hz*.5,now,.028)
+  filter.frequency.setTargetAtTime(230+proximity*1220+near*max(0,closing)*4,now,.045)
+  pan?.pan.setTargetAtTime(clamp(side/Math.hypot(3,gap*.42,side),-.92,.92),now,.025)
+  level.gain.setTargetAtTime(volume,now,.035)
+ })
+}
 function sound(){
  if(!audio)return
  let on=enabled&&mode==='race',now=audio.currentTime
+ trafficSound(on,now)
  master.gain.setTargetAtTime(enabled?1.05:0,now,.012)
  engine.frequency.setTargetAtTime((classic?33:28)+revs().rpm*(classic?144:131)+v*.38+(push>0&&heldThrottle()?22:0),now,.035)
  vol.gain.setTargetAtTime(on?.05:0,now,.04);noiseGain.gain.setTargetAtTime(on?(drift?min(.19,slideAngle*.33):boost?.08:.013*v/60):0,now,.04)
@@ -5869,6 +6007,113 @@ function tyreMarks(){
 }
 
 let yawRate,grip,slideAngle,arc,release,reserve,push,launchSpeed,bodyRoll,pitch,lockSlide
+// Solo records are independent of the six-car race. Sample the fixed-step
+// simulation at 10 Hz, keeping only the fastest complete run's trajectory.
+let solo=false,soloKey,personal,trace,ghost,ghostS,saveFailed=false
+function loadPersonal(){
+ const key='kiri.practice.v1.'+recordKey+'.'+model
+ if(key===soloKey&&saveFailed)return
+ soloKey=key
+ personal={runs:[],time:0,path:[]}
+ saveFailed=false
+ try{
+  const data=JSON.parse(localStorage.getItem(key))
+  if(data&&Array.isArray(data.runs)&&data.runs.every(r=>Number.isFinite(r?.time)&&Number.isFinite(r.date))&&
+     data.time>0&&Number.isFinite(data.time)&&Array.isArray(data.path)&&data.path.length>=8&&
+     data.path.length%4===0&&data.path.every(Number.isFinite))personal=data
+ }catch{saveFailed=true}
+}
+$('practice').onclick=()=>{
+ loadPersonal()
+ $('soloTrack').textContent=[$(hakone?'hakone':bay?'bay':'tokyo').textContent,night?'夜':'昼',$(model).textContent,'2周'].join('　/　')
+ $('soloBest').textContent='BEST　'+(personal.time?fmt(personal.time):'--:--.--')
+ $('soloHint').textContent=saveFailed?'保存できないため、記録はこの画面を離れると消えます。':personal.time?'水色のゴーストが自己ベストの走りを再現します。':'ライバルなしで2周。初完走後、自己ベストのゴーストが登場します。'
+ const list=$('runs')
+ list.replaceChildren()
+ for(const run of personal.runs){
+  const row=document.createElement('li'),time=document.createElement('span')
+  time.textContent=fmt(run.time)
+  if(run.time===personal.time){time.textContent='BEST　'+time.textContent;time.style.color='#70ecff'}
+  row.append(new Date(run.date).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'}),time)
+  list.append(row)
+ }
+ if(!list.children.length)list.textContent='まだ完走記録がありません'
+ $('soloPanel').showModal()
+ list.scrollTop=0
+}
+$('soloGo').onclick=()=>{
+ $('soloPanel').close()
+ solo=true
+ bots=[]
+ rivals.forEach(b=>b.car.visible=false)
+ document.body.classList.add('solo')
+ $('rank').innerHTML='<small>BEST</small><span id="targetTime"></span>'
+ $('clock').querySelector('small').textContent='TIME ATTACK'
+ start()
+}
+function sampleRun(){
+ trace.push(Math.round(s*100),Math.round(x*100),Math.round(slip*1000),Math.round(bodyRoll*1000))
+}
+function finishSolo(){
+ const pb=!personal.time||elapsed<personal.time
+ if(pb){personal.time=elapsed;personal.path=trace}
+ personal.runs.unshift({date:Date.now(),time:elapsed})
+ personal.runs.length=min(50,personal.runs.length)
+ try{localStorage.setItem(soloKey,JSON.stringify(personal));saveFailed=false}catch{saveFailed=true}
+ $('best').textContent='BEST　'+fmt(personal.time)
+ $('eyebrow').textContent=pb?'NEW BEST　/　自己ベスト更新':'SOLO　/　TIME ATTACK'
+ $('heading').innerHTML='GO<em>AL</em>'
+ $('summary').textContent='2周タイム　'+fmt(elapsed)+'　/　ベスト　'+fmt(personal.time)
+ if(saveFailed)$('summary').append(document.createElement('br'),'保存できません。記録はこの画面のみ有効です。')
+ $('start').textContent='もう一度　▶'
+}
+function resetSolo(){
+ trace=[];sampleRun()
+ ghostS=null
+ const target=personal.time?fmt(personal.time):'--:--.--'
+ $('targetTime').textContent=target
+ $('best').textContent='BEST　'+target
+ if(!personal.time)return
+ if(!ghost){
+  // Share geometry only. The translucent shell never participates in physics.
+  const car=player.car.clone()
+  const tint=new T.MeshBasicMaterial({color:0x44deff,transparent:true,opacity:.32,depthWrite:false})
+  const darkGlass=new T.MeshBasicMaterial({color:0x11638a,transparent:true,opacity:.19,depthWrite:false})
+  car.traverse(o=>{
+   if(o.isSprite||o.isLight||o.isLine)o.visible=false
+   if(!o.isMesh)return
+   o.castShadow=o.receiveShadow=false
+   o.material=o.material.transparent?darkGlass:tint
+  })
+  const marker=mesh(scene,new T.RingGeometry(1.58,1.68,48),tint)
+  marker.geometry.rotateX(-PI/2)
+  marker.scale.z=1.55
+  marker.visible=false
+  ghost={car,marker};scene.add(car)
+ }
+ ghost.car.visible=ghost.marker.visible=false
+}
+function replay(){
+ if(!ghost)return
+ ghost.car.visible=ghost.marker.visible=false;ghostS=null
+ if(elapsed<0||elapsed>=personal.time)return
+ const p=personal.path,t=elapsed*10,i=min(Math.floor(t)*4,p.length-8)
+ const f=clamp((t-i/4)/min(1,personal.time*10-i/4),0,1)
+ const value=k=>mix(p[i+k],p[i+k+4],f)
+ ghostS=value(0)/100
+ const side=value(1)/100,gap=wrap(ghostS-s+lengthM/2)-lengthM/2
+ if(gap>460||gap< -185)return
+ place(ghost,ghostS,side,value(2)/1000,value(3)/1000)
+ // Show a footprint when the two bodies overlap, keeping the view clear.
+ const overlap=Math.hypot(gap,side-x)<1.5
+ ghost.car.visible=!overlap
+ ghost.marker.visible=overlap
+ if(overlap){
+  ghost.marker.position.copy(ghost.car.position)
+  ghost.marker.position.y+=.08
+  ghost.marker.quaternion.copy(ghost.car.quaternion)
+ }
+}
 function reset(){
  clearTyres()
  yawRate=slideAngle=arc=release=reserve=push=launchSpeed=bodyRoll=pitch=0;grip=1;lockSlide=false
@@ -5876,6 +6121,7 @@ function reset(){
  s=x=v=lateral=steer=slip=drift=elapsed=contact=driftTime=0
  dashLeft=goal=dashes=exits=celebrate=0
  pads.forEach(p=>p.lap=-1)
+ if(solo)resetSolo()
  rank=6;nitro=100;boost=false;boostLeft=0
  bots.forEach((b,i)=>{b.s=9+i*9;b.x=(i%2?1:-1)*3;b.v=0;b.car.visible=true;place(b,b.s,b.x)})
 }
@@ -5936,14 +6182,17 @@ function state(next){
  $('foot').hidden=$('menu').hidden=$('brand').hidden=racing
  $('again').hidden=mode!=='pause';$('cam').hidden=!racing
  if(racing)document.activeElement?.blur();if(!racing){releasePad();document.body.classList.remove('boost');held={};for(let b of $('pad').children)b.classList.remove('pressed')}
+ $('practice').hidden=mode!=='menu'&&!(solo&&mode==='done')
+ $('practice').textContent=mode==='done'?'履歴':'ひとり練習'
  $('rotate').hidden=$('period').hidden=mode!=='menu'
  $('garage').hidden=mode!=='pause'&&mode!=='done'
  $('cars').hidden=$('courses').hidden=$('tune').hidden=mode!=='menu'
  if(mode==='pause'){
  $('eyebrow').textContent='KIRI RUN　/　PAUSED';$('heading').textContent='PAUSE'
- $('summary').textContent=rank+'位　/　'+fmt(max(0,elapsed));$('start').textContent='再開　▶'
+ $('summary').textContent=(solo?'ひとり練習　/　':rank+'位　/　')+fmt(max(0,elapsed));$('start').textContent='再開　▶'
  }
- if(mode==='done'){
+ if(mode==='done'&&solo)finishSolo()
+ else if(mode==='done'){
  let pb=!best||elapsed<best
  if(pb){best=elapsed;try{localStorage[recordKey]=best}catch{}record()}
  $('eyebrow').textContent=pb?'NEW BEST　/　自己ベスト更新':(hakone?'HAKONE':tokyo?'TOKYO':'BAY CITY')+'　/　RESULT'
@@ -5969,6 +6218,7 @@ $('pause').onclick=pauseGame;$('cam').onclick=()=>{viewMode=(viewMode+1)%3}
 $('cam').hidden=true
 const codes={KeyW:'ArrowUp',KeyA:'ArrowLeft',KeyD:'ArrowRight',KeyS:'ArrowDown',ShiftRight:'ShiftLeft'}
 onkeydown=e=>{
+ if($('soloPanel').open)return
  const k=codes[e.code]||e.code
  if(k.startsWith('Arrow')||k==='Space')e.preventDefault()
  if(!e.repeat){
@@ -6094,13 +6344,15 @@ function simulate(dt){
  if(b.s>s)rank++
  })
  if(contact){push=release=arc=0}
+ if(solo&&(elapsed*10+1e-7>=trace.length/4||s>=lengthM*2))sampleRun()
  if(s>=lengthM*2)state('done')
 }
 function heldThrottle(){return autoGas||held.ArrowUp}
 function display(){
  $('cue').classList.toggle('ready',push>0||arc>.27)
 
- $('pos').textContent=rank;$('lap').textContent=s<lengthM?1:2;$('time').textContent=fmt(max(0,elapsed))
+ if(!solo)$('pos').textContent=rank
+ $('lap').textContent=s<lengthM?1:2;$('time').textContent=fmt(max(0,elapsed))
  instruments();$('speed').textContent=Math.round(v*3.6);$('first').style.width=min(100,nitro*2)+'%';$('second').style.width=max(0,nitro*2-100)+'%'
  $('charge').textContent='NITRO　'+Math.floor(nitro/50)+' / 2'+(boost?'　'+(dashLeft||boostLeft).toFixed(1)+'s':'')
  $('district').textContent=hakone?landmarks.filter(l=>l[2]<=wrap(s)/unit).at(-1)[1]:tokyo?districts.filter(d=>d[0]<=wrap(s)/lengthM).at(-1)[1]:'KIRIMINE BAY'
@@ -6224,6 +6476,7 @@ function draw(dt,now){
  let dest=a.p.clone().addScaledVector(side,portrait?0:-1.57).addScaledVector(a.f,portrait?0:.12*cos(angle));dest.y+=portrait?2.21:.91;camera.lookAt(dest)
  camera.fov=portrait?51:43
  }else{
+ if(solo)replay()
  place(player,s,x,slip,bodyRoll)
  player.car.rotation.x+=pitch
  if(mode==='race')smoke(dt)
