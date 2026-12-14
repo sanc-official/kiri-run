@@ -129,6 +129,19 @@ h1{font-size:min(11.5vw,13vh);margin:1.5vh 0 2vh}
 @media(max-width:350px){#actions button{padding:10px 5px;font-size:11px}}
 #soloPanel{width:min(92vw,410px);max-height:92vh;padding:20px;border:1px solid #536686;border-top:4px solid var(--lime);background:#09152bf7;color:white;border-radius:6px}
 #soloPanel,#soloPanel *{touch-action:pan-y}
+#soloPanel{overflow:auto;overscroll-behavior:contain;max-height:92dvh}
+#soloPanel[open]{display:flex;flex-direction:column}
+#soloPanel p{margin:6px 0}
+#soloPanel form{flex-shrink:0}
+#runs{min-height:44px;overscroll-behavior:contain}
+#runs li{gap:6px;align-items:center}
+#runs li span:last-child{white-space:nowrap;font-weight:bold}
+@media(max-height:500px),(max-width:365px){
+ #soloPanel[open]{padding:10px 14px;max-height:96vh;max-height:96dvh}
+ #soloPanel p{margin:2px 0;line-height:1.35}
+ #soloPanel #runs{margin:4px 0;font-size:12px}
+ #soloPanel #soloBest{font-size:18px}
+}
 #soloPanel::backdrop{background:#020817b8}
 #soloPanel h2{margin:0;font-size:21px}
 #soloPanel p{font-size:12px;color:#c1d0e7;line-height:1.6}
@@ -140,9 +153,16 @@ h1{font-size:min(11.5vw,13vh);margin:1.5vh 0 2vh}
 #soloClose{border:1px solid #8296bb}
 .solo #rank{color:#70ecff;font:italic bold 16px monospace;border-color:currentColor;padding:10px}
 @media(max-width:850px),(max-height:540px){.solo #rank{font-size:11px;padding:6px 4px}}
+@media(max-width:540px){
+ header button{white-space:nowrap;padding:9px 5px;font-size:10px;letter-spacing:0}
+ body.touch:not(.racing) #brand{display:none}
+}
+@media(max-width:380px){header{gap:2px}header button{padding-inline:3px}
+ body.racing #musicBtn{position:fixed;right:calc(4vw + 90px);top:calc(4vh + 41px)}
+}
 </style></head><body>
 <canvas id="view" aria-label="3Dレース"></canvas><div id="veil"></div>
-<header><b id="brand"><em>///</em> KIRI MOTOR CLUB</b><button id="auto" hidden>自動加速 ON</button><button id="audioBtn">♪ ON</button><button id="cam">視点切替</button><button id="pause" hidden>Ⅱ 停止</button></header>
+<header><b id="brand"><em>///</em> KIRI MOTOR CLUB</b><button id="auto" hidden>自動加速 ON</button><button id="musicBtn">BGM ON</button><button id="audioBtn" aria-label="全体の音声">♪ ON</button><button id="cam">視点切替</button><button id="pause" hidden>Ⅱ 停止</button></header>
 <main id="menu"><div id="eyebrow">BAY CITY　/　GRAND PRIX</div><h1 id="heading">KIRI<br> <em>RUN</em></h1>
 <nav id="courses" aria-label="コース選択"><button id="hakone">箱根峠</button><button id="lake">霧鏡湖</button><button id="tokyo"><i>C1</i>首都環状</button><button id="bay"><i>BAY</i>霧峰湾岸</button></nav><div id="summary">霧峰ベイサーキット</div>
 <nav id="period" aria-label="時間帯"><button id="day">☀ 昼</button><button id="night">☾ 夜</button><span id="mission"></span></nav>
@@ -152,7 +172,7 @@ h1{font-size:min(11.5vw,13vh);margin:1.5vh 0 2vh}
 <h2 id="soloTitle">ひとり練習</h2>
 <p id="soloTrack"></p><strong id="soloBest"></strong>
 <p id="soloHint"></p>
-<b>タイム履歴</b><p>このブラウザに保存 ・ 直近50件</p>
+<b id="courseBest"></b><p>タイム履歴 ｜ 全車種・昼夜共通 ｜ このブラウザの直近50件</p>
 <ul id="runs"></ul>
 <form method="dialog"><button id="soloClose">戻る</button><button type="button" id="soloGo">練習開始　▶</button></form>
 </dialog>
@@ -4037,7 +4057,9 @@ const courseTitle={hakone:'HAKONE',lake:'LAKE MUKYO',tokyo:'TOKYO',bay:'BAY CITY
 const period=new URLSearchParams(location.search).get('time')
 const night=period==='night'||(period!=='day'&&tokyo)
 const clockId=night?'night':'day'
-const recordKey={hakone:'kiriPass',lake:'kiriLake2',tokyo:'kiriC1Night',bay:'kiriBay2'}[courseId]+(night===tokyo?'':'_'+clockId)
+const trackKey={hakone:'kiriPass',lake:'kiriLake2',tokyo:'kiriC1Night',bay:'kiriBay2'}[courseId]
+const recordKeyFor=isNight=>trackKey+(isNight===tokyo?'':isNight?'_night':'_day')
+const recordKey=recordKeyFor(night)
 function selectTrack(course,time){
  const url=new URL(location.href)
  url.searchParams.set('course',course);url.searchParams.set('car',model)
@@ -6223,6 +6245,112 @@ function unlockAudio(){
 $('audioBtn').onclick=()=>{
  enabled=!enabled;unlockAudio();audioButton();sound()
 }
+// Original 32-bar arrangements. Notes are semitone offsets from each tonic.
+// Each bar has sixteen steps. Schedule ahead on the audio clock, independent of FPS.
+const score={
+ tokyo:{title:'Signal Rush',bpm:146,key:42,roots:[0,-4,-2,3,0,-4,3,-2],
+  hook:[12,,19,17,,15,12,,10,,12,,15,17,,19],kick:[0,4,8,12],bass:[2,3,6,10,11,14],wave:'sawtooth'},
+ hakone:{title:'Switchback',bpm:158,key:40,roots:[0,3,-2,0,-4,-2,3,-2],
+  hook:[19,19,,15,17,,12,10,,12,15,,10,,7,10],kick:[0,3,8,10],bass:[0,3,5,7,10,14],wave:'square'},
+ lake:{title:'Glass Current',bpm:132,key:45,roots:[-4,3,0,-2,-4,3,-2,0],
+  hook:[15,,,19,,22,,19,17,,,15,,12,,10],kick:[0,4,8,12],bass:[2,6,9,10,14],wave:'triangle'},
+ bay:{title:'Sunset Overdrive',bpm:140,key:41,roots:[3,-2,0,-4,3,-2,-4,-2],
+  hook:[,12,15,,19,,22,24,,22,19,,17,,15,10],kick:[0,4,7,8,12],bass:[0,2,6,7,10,13,15],wave:'sawtooth'}
+}[courseId]
+let musicOn=true,musicBus,musicTimer,nextNote,stepIndex=0
+try{musicOn=localStorage.getItem('kiri.bgm')!=='off'}catch{}
+function musicButton(){
+ const button=$('musicBtn')
+ button.textContent='BGM '+(musicOn?'ON':'OFF')
+ button.setAttribute('aria-pressed',String(musicOn))
+ button.title=score.title+' / '+score.bpm+' BPM'
+}
+musicButton()
+$('musicBtn').onclick=()=>{
+ musicOn=!musicOn
+ try{localStorage.setItem('kiri.bgm',musicOn?'on':'off')}catch{}
+ if(musicOn&&!enabled){enabled=true;audioButton()}
+ musicButton();unlockAudio();sound()
+}
+function musicStep(index,startTime,unit){
+ const i=index%16,bar=Math.floor(index/16)%32,root=score.roots[bar%8]
+ const base=score.key+root,third=root===0?3:4
+ const breakdown=bar>=16&&bar<20,fill=bar%8===7&&i>=12
+ function voice(type,note,level,duration,cutoff,delay=0){
+  const t=startTime+delay
+  const source=type==='noise'?audio.createBufferSource():audio.createOscillator()
+  if(type==='noise')source.buffer=skid.buffer
+  else{
+   source.type=type
+   source.frequency.value=440*2**((note-69)/12)
+   if(type==='sine'&&note===0){
+    source.frequency.setValueAtTime(158,t)
+    source.frequency.exponentialRampToValueAtTime(46,t+.065)
+   }
+  }
+  const gain=audio.createGain()
+  gain.gain.setValueAtTime(0,t)
+  gain.gain.linearRampToValueAtTime(level,t+.005)
+  gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
+  if(cutoff){
+   const filter=audio.createBiquadFilter()
+   filter.type=type==='noise'?'highpass':'lowpass'
+   filter.frequency.value=cutoff
+   source.connect(filter).connect(gain)
+  }else source.connect(gain)
+  gain.connect(musicBus)
+  source.start(t);source.stop(t+duration)
+ }
+ if(!breakdown&&score.kick.includes(i))voice('sine',0,.22,.31)
+ if((!breakdown&&i%8===4)||fill){
+  voice('noise',0,fill ? .048 : .094,.18,1150)
+  voice('triangle',55,.062,.11)
+ }
+ if(i%2===0||fill||bar>=24)voice('noise',0,i%4===2 ? .045 : .022,i%4===2 ? .13 : .045,6700)
+ if(!breakdown&&score.bass.includes(i)){
+  const bass=base+(i===7||i===14?12:0)
+  voice('sawtooth',bass,.115,unit*2.4,380)
+ }
+ if(i===0||i===10){
+  for(const interval of [0,third,7,root===-4||root===3?11:10])
+   voice('triangle',base+12+interval,.033,unit*(breakdown?12:6))
+ }
+ if(bar>=8&&!breakdown&&i%4===2)
+  voice('square',base+24+[0,third,7,third][i>>2],.017,unit*1.8,2400)
+ const melody=score.hook[(i+(bar%4===3?4:0))%16]
+ if(melody!==undefined&&(!breakdown||i%4===0)){
+  const note=score.key+12+melody+(bar%8===6?-5:0)
+  voice(score.wave,note,score.wave==='triangle' ? .087 : .052,unit*2.6,2900)
+  voice('triangle',note+.08,.032,unit*3)
+  voice('triangle',note,.021,unit*2.5,1800,unit*3)
+  if(bar>=24)voice('triangle',note-12,.033,unit*3)
+ }
+}
+function syncMusic(on){
+ if(!on){
+  if(!musicBus)return
+  clearInterval(musicTimer)
+  const bus=musicBus
+  musicBus=null
+  bus.gain.setTargetAtTime(0,audio.currentTime,.018)
+  setTimeout(()=>bus.disconnect(),160)
+  return
+ }
+ if(musicBus)return
+ musicBus=audio.createGain();musicBus.gain.value=.55;musicBus.connect(master)
+ nextNote=audio.currentTime+.03
+ const unit=15/score.bpm
+ function schedule(){
+  const now=audio.currentTime
+  if(nextNote<now)nextNote=now+.01
+  while(nextNote<now+.22){
+   musicStep(stepIndex++,nextNote,unit)
+   nextNote+=unit
+  }
+ }
+ schedule()
+ musicTimer=setInterval(schedule,60)
+}
 const ratios86=[14,25,38,51,70],ratiosGT=[15,26,37,48,59,78]
 function revs(){
  const steps=classic?ratios86:ratiosGT
@@ -6282,6 +6410,7 @@ function trafficSound(on,now){
 function sound(){
  if(!audio)return
  let on=enabled&&mode==='race',now=audio.currentTime
+ syncMusic(on&&musicOn)
  trafficSound(on,now)
  master.gain.setTargetAtTime(enabled?1.05:0,now,.012)
  engine.frequency.setTargetAtTime((classic?33:28)+revs().rpm*(classic?144:131)+v*.38+(push>0&&heldThrottle()?22:0),now,.035)
@@ -6319,36 +6448,59 @@ function tyreMarks(){
 let yawRate,grip,slideAngle,arc,release,reserve,push,launchSpeed,bodyRoll,pitch,lockSlide
 // Solo records are independent of the six-car race. Sample the fixed-step
 // simulation at 10 Hz, keeping only the fastest complete run's trajectory.
-let solo=false,soloKey,personal,trace,ghost,ghostS,saveFailed=false
-function loadPersonal(){
- const key='kiri.practice.v1.'+recordKey+'.'+model
- if(key===soloKey&&saveFailed)return
- soloKey=key
- personal={runs:[],time:0,path:[]}
- saveFailed=false
+let solo=false,personal,trace,ghost,ghostS,saveFailed=false
+// Keep existing records and ghost paths in their original slots.
+const practiceKey=(car,isNight)=>'kiri.practice.v1.'+recordKeyFor(isNight)+'.'+car
+const pendingRuns=new Map()
+function readPractice(key){
+ if(pendingRuns.has(key))return pendingRuns.get(key)
+ const empty={runs:[],time:0,path:[]}
+ let raw
+ try{raw=localStorage.getItem(key)}catch{saveFailed=true;return empty}
+ if(!raw)return empty
  try{
-  const data=JSON.parse(localStorage.getItem(key))
-  if(data&&Array.isArray(data.runs)&&data.runs.every(r=>Number.isFinite(r?.time)&&Number.isFinite(r.date))&&
-     data.time>0&&Number.isFinite(data.time)&&Array.isArray(data.path)&&data.path.length>=8&&
-     data.path.length%4===0&&data.path.every(Number.isFinite))personal=data
- }catch{saveFailed=true}
+  const data=JSON.parse(raw)
+  if(!Array.isArray(data?.runs))return empty
+  const runs=data.runs.filter(r=>Number.isFinite(r?.time)&&r.time>0&&Number.isFinite(r.date))
+  const time=Number.isFinite(data.time)&&data.time>0?data.time:0
+  const path=data.path
+  const valid=time&&Array.isArray(path)&&path.length>=8&&path.length%4===0&&path.every(Number.isFinite)
+  return {runs,time,path:valid?path:[]}
+ }catch{return empty}
+}
+function courseHistory(){
+ const runs=[]
+ let bestRun=null
+ saveFailed=pendingRuns.size>0
+ for(const car of Object.keys(garage))for(const isNight of [false,true]){
+  const data=readPractice(practiceKey(car,isNight))
+  if(car===model&&isNight===night)personal=data
+  const label=$(car).textContent+'・'+(isNight?'夜':'昼')
+  if(data.time&&(!bestRun||data.time<bestRun.time))bestRun={time:data.time,label}
+  for(const run of data.runs)runs.push({...run,label})
+ }
+ return {bestRun,runs:runs.sort((a,b)=>b.date-a.date).slice(0,50)}
 }
 $('practice').onclick=()=>{
- loadPersonal()
+ const {bestRun,runs}=courseHistory()
  $('soloTrack').textContent=[$(courseId).textContent,night?'夜':'昼',$(model).textContent,'2周'].join('　/　')
- $('soloBest').textContent='BEST　'+(personal.time?fmt(personal.time):'--:--.--')
- $('soloHint').textContent=saveFailed?'保存できないため、記録はこの画面を離れると消えます。':personal.time?'水色のゴーストが自己ベストの走りを再現します。':'ライバルなしで2周。初完走後、自己ベストのゴーストが登場します。'
+ $('soloBest').textContent='車種別 BEST　'+(personal.time?fmt(personal.time):'--:--.--')
+ $('soloHint').textContent=saveFailed?'未保存の記録はこの画面を離れると消えます。':personal.path.length?'水色のゴーストは選択中の車種・時間帯の自己ベストです。':'ライバルなしで2周。自己ベストを更新するとゴーストが登場します。'
+ $('courseBest').textContent='コース BEST　'+(bestRun?fmt(bestRun.time)+'　'+bestRun.label:'--:--.--')
  const list=$('runs')
  list.replaceChildren()
- for(const run of personal.runs){
+ for(const run of runs){
   const row=document.createElement('li'),time=document.createElement('span')
   time.textContent=fmt(run.time)
-  if(run.time===personal.time){time.textContent='BEST　'+time.textContent;time.style.color='#70ecff'}
-  row.append(new Date(run.date).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'}),time)
+  if(run.time===bestRun?.time){time.textContent='BEST　'+time.textContent;time.style.color='#70ecff'}
+  const info=document.createElement('span')
+  info.append(run.label,document.createElement('br'),new Date(run.date).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'}))
+  row.append(info,time)
   list.append(row)
  }
  if(!list.children.length)list.textContent='まだ完走記録がありません'
  $('soloPanel').showModal()
+ $('soloPanel').scrollTop=0
  list.scrollTop=0
 }
 $('soloGo').onclick=()=>{
@@ -6365,11 +6517,23 @@ function sampleRun(){
  trace.push(Math.round(s*100),Math.round(x*100),Math.round(slip*1000),Math.round(bodyRoll*1000))
 }
 function finishSolo(){
+ const soloKey=practiceKey(model,night)
+ personal=readPractice(soloKey)
  const pb=!personal.time||elapsed<personal.time
  if(pb){personal.time=elapsed;personal.path=trace}
  personal.runs.unshift({date:Date.now(),time:elapsed})
  personal.runs.length=min(50,personal.runs.length)
- try{localStorage.setItem(soloKey,JSON.stringify(personal));saveFailed=false}catch{saveFailed=true}
+ // On storage pressure, prioritize the times over a new, larger ghost.
+ saveFailed=true
+ for(const data of [personal,{...personal,path:[]}]){
+  try{
+   localStorage.setItem(soloKey,JSON.stringify(data))
+   pendingRuns.delete(soloKey)
+   saveFailed=false
+   break
+  }catch{}
+ }
+ if(saveFailed)pendingRuns.set(soloKey,personal)
  $('best').textContent='BEST　'+fmt(personal.time)
  $('eyebrow').textContent=pb?'NEW BEST　/　自己ベスト更新':'SOLO　/　TIME ATTACK'
  $('heading').innerHTML='GO<em>AL</em>'
@@ -6383,7 +6547,7 @@ function resetSolo(){
  const target=personal.time?fmt(personal.time):'--:--.--'
  $('targetTime').textContent=target
  $('best').textContent='BEST　'+target
- if(!personal.time)return
+ if(!personal.path.length)return
  if(!ghost){
   // Share geometry only. The translucent shell never participates in physics.
   const car=player.car.clone()
@@ -6406,7 +6570,7 @@ function resetSolo(){
 function replay(){
  if(!ghost)return
  ghost.car.visible=ghost.marker.visible=false;ghostS=null
- if(elapsed<0||elapsed>=personal.time)return
+ if(!personal.path.length||elapsed<0||elapsed>=personal.time)return
  const p=personal.path,t=elapsed*10,i=min(Math.floor(t)*4,p.length-8)
  const f=clamp((t-i/4)/min(1,personal.time*10-i/4),0,1)
  const value=k=>mix(p[i+k],p[i+k+4],f)
@@ -6516,6 +6680,7 @@ function state(next){
 function start(){
  unlockAudio()
  if(mode==='pause')return state(before)
+ stepIndex=0
  reset();particles.forEach(p=>p.visible=false);lastSmoke=null;emission=0;elapsed=-3;state('count')
 }
 function pauseGame(){
